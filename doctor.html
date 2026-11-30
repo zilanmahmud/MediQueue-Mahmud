@@ -357,6 +357,10 @@
             cursor: pointer; 
             color: white; 
         }
+        .action-btns button:disabled {
+            opacity: 0.5;
+            cursor: wait;
+        }
         
         .now-btn { background: #dc2626; } 
         .hold-btn { background: #d97706; }
@@ -443,7 +447,7 @@
     <!-- ফিচার ৩: কুইক সিরিয়াল সার্চ বার -->
     <div class="search-container">
         <span class="search-icon">🔍</span>
-        <input type="text" class="search-input" id="quickSearchInput" placeholder="রোগীর সিরিয়াল নং খুঁজুন (যেমন: 25)..." oninput="executeInstantPatientSearch()">
+        <input type="text" class="search-input" id="quickSearchInput" placeholder="রোগীর সিরিয়াল নং খুঁজুন (যেমন: 25)..." oninput="executeInstantPatientSearch()">
         <div class="search-result-box" id="quickSearchResult"></div>
     </div>
 
@@ -454,7 +458,7 @@
         <button class="config-save-btn" onclick="saveRoomConfig()">💾 কনফিগারেশন সেভ ও সিঙ্ক করুন</button>
     </div>
     
-    <label for="roomSelect">সক্রিয় রুম নির্বাচন করুন:</label>
+    <label for="roomSelect">সক্রিয় রুম নির্বাচন করুন:</label>
     <select id="roomSelect" onchange="applyDynamicRoomTheme(); updateResetButtonLabel(); renderActiveRoom();">
     </select>
 
@@ -492,8 +496,8 @@
     <div class="queue-section">
         <label for="newPatientSerial">নতুন রোগী যুক্ত করুন (একক বা একগুচ্ছ):</label>
         <input type="text" id="newPatientSerial" placeholder="যেমন: 25 অথবা 26, 27, 28 অথবা 30-35" onkeydown="if(event.key === 'Enter') { event.preventDefault(); addPatientToQueue(); }">
-        <span class="helper-text">💡 টিপ: একাধিক সিরিয়াল কমা (,) দিয়ে অথবা রেঞ্জ হিসেবে (যেমন: 15-20) একসাথে লিখতে পারেন।</span>
-        <button class="add-btn" id="addPatientButton" onclick="addPatientToQueue()">➕ ওয়েটিং লিস্টে যুক্ত করুন</button>
+        <span class="helper-text">💡 টিপ: একাধিক সিরিয়াল কমা (,) দিয়ে অথবা রেঞ্জ হিসেবে (যেমন: 15-20) একসাথে লিখতে পারেন।</span>
+        <button class="add-btn" id="addPatientButton" onclick="addPatientToQueue()">➕ ওয়েটিং লিস্টে যুক্ত করুন</button>
     </div>
 
     <label>পরবর্তী অপেক্ষমাণ তালিকা:</label>
@@ -525,6 +529,7 @@
     let globalRoomsConfig = [];
     let localConfigState = [];
     let localWarnedState = {}; 
+    let isDatabaseWriting = false;
     
     let undoHistoryStack = [];
     const MAX_UNDO_DEPTH = 20;
@@ -686,7 +691,6 @@
         });
     }
 
-    // মাউস হুইল দিয়ে ডানে-বামে মসৃণ স্ক্রল লিসেনার
     const crossStripEl = document.getElementById('crossRoomQuickBar');
     if (crossStripEl) {
         crossStripEl.addEventListener('wheel', function(e) {
@@ -708,7 +712,7 @@
         const normalizedQ = parseInt(query, 10);
         if (isNaN(normalizedQ)) {
             resultBox.style.display = 'block';
-            resultBox.innerHTML = 'দয়া করে সংখ্যায় সিরিয়াল নম্বর লিখুন।';
+            resultBox.innerHTML = 'দয়া করে সংখ্যায় সিরিয়াল নম্বর লিখুন।';
             return;
         }
 
@@ -726,7 +730,7 @@
 
             const qIndex = queueArr.findIndex(s => parseInt(s, 10) === normalizedQ);
             if (qIndex !== -1) {
-                findings.push(`⏳ <strong>${room.name}</strong>-এর অপেক্ষমাণ তালিকায় আছেন (অবস্থান: ${qIndex + 1} নম্বর)।`);
+                findings.push(`⏳ <strong>${room.name}</strong>-এর অপেক্ষমাণ তালিকায় আছেন (অবস্থান: ${qIndex + 1} নম্বর)।`);
             }
 
             const hIndex = holdArr.findIndex(s => parseInt(s, 10) === normalizedQ);
@@ -736,15 +740,15 @@
 
             const inAll = allEnlisted.some(s => parseInt(s, 10) === normalizedQ);
             if (inAll && qIndex === -1 && hIndex === -1 && (cur === '--' || parseInt(cur, 10) !== normalizedQ)) {
-                findings.push(`✅ <strong>${room.name}</strong>-এ এই রোগীর পরীক্ষা ইতিমধ্যে সম্পন্ন হয়েছে।`);
+                findings.push(`✅ <strong>${room.name}</strong>-এ এই রোগীর পরীক্ষা ইতিমধ্যে সম্পন্ন হয়েছে।`);
             }
         });
 
         resultBox.style.display = 'block';
         if (findings.length > 0) {
-            resultBox.innerHTML = `<strong>সিরিয়াল ${normalizedQ}-এর ফলাফল:</strong><br>` + findings.join('<br>');
+            resultBox.innerHTML = `<strong>সিরিয়াল ${normalizedQ}-এর ফলাফল:</strong><br>` + findings.join('<br>');
         } else {
-            resultBox.innerHTML = `সিরিয়াল ${normalizedQ}-কে কোনো রুমে পাওয়া যায়নি।`;
+            resultBox.innerHTML = `সিরিয়াল ${normalizedQ}-কে কোনো রুমে পাওয়া যায়নি।`;
         }
     }
 
@@ -784,10 +788,10 @@
     }
 
     function saveRoomConfig() {
-        if (localConfigState.length === 0) { alert("আপনাকে অন্তত একটি রুম সক্রিয় রাখতে হবে!"); return; }
+        if (localConfigState.length === 0) { alert("আপনাকে অন্তত একটি রুম সক্রিয় রাখতে হবে!"); return; }
         sortLocalConfigStateAlphabetically(); 
         database.ref('config/rooms').set(localConfigState).then(() => {
-            alert("রুম কনফিগারেশন সিঙ্ক হয়েছে!");
+            alert("রুম কনফিগারেশন সিঙ্ক হয়েছে!");
             document.getElementById('configPanel').style.display = 'none';
         });
     }
@@ -828,6 +832,17 @@
         return allEnlistedArray.filter(item => parseInt(item, 10) !== serialInt);
     }
 
+    /* নতুন সিরিয়াল যুক্ত করার সময় বিদ্যমান ম্যানুয়াল ক্রম (▲/▼) অক্ষুণ্ণ রাখার ফাংশন */
+    function insertSerialPreservingOrder(queueArr, newSerial) {
+        const newInt = parseInt(newSerial, 10);
+        const insertIdx = queueArr.findIndex(item => parseInt(item, 10) > newInt);
+        if (insertIdx === -1) {
+            queueArr.push(newSerial);
+        } else {
+            queueArr.splice(insertIdx, 0, newSerial);
+        }
+    }
+
     function pushUndoSnapshot(actionLabel, updates) {
         let backup = {};
         for (let key in updates) {
@@ -851,16 +866,18 @@
     }
 
     function triggerUndoLastAction() {
-        if (undoHistoryStack.length === 0) return;
+        if (undoHistoryStack.length === 0 || isDatabaseWriting) return;
         triggerHaptic(50);
+        isDatabaseWriting = true;
         const lastAction = undoHistoryStack.pop();
         let updates = JSON.parse(JSON.stringify(lastAction.backupPayload));
         updates['authSecret'] = "INMAS-Mitford2026!";
 
         database.ref().update(updates).then(() => {
+            isDatabaseWriting = false;
             updateUndoButtonUI();
-            alert(`সফলভাবে বাতিল (Undo) করা হয়েছে:\n"${lastAction.label}"`);
-        });
+            alert(`সফলভাবে বাতিল (Undo) করা হয়েছে:\n"${lastAction.label}"`);
+        }).catch(() => { isDatabaseWriting = false; });
     }
 
     function renderActiveRoom() {
@@ -902,7 +919,7 @@
                 chip.className = 'hold-chip';
                 chip.innerHTML = `
                     <span>#${serial}</span>
-                    <button onclick="restoreFromHold('${roomId}', ${hIdx}, '${serial}')" title="প্রস্তুতি শেষে সিরিয়াল লাইনে ফেরত পাঠান">▶️ তৈরি</button>
+                    <button onclick="restoreFromHold('${roomId}', ${hIdx}, '${serial}')" title="প্রস্তুতি শেষে সিরিয়াল লাইনে ফেরত পাঠান">▶️ তৈরি</button>
                     <button style="background:#ef4444;" onclick="deleteHoldItem('${roomId}', ${hIdx}, '${serial}')" title="বাতিল করুন">✕</button>
                 `;
                 holdList.appendChild(chip);
@@ -919,7 +936,7 @@
             setTimeout(() => {
                 const selectEl = document.getElementById('roomSelect');
                 const activeRoomName = selectEl.options[selectEl.selectedIndex] ? selectEl.options[selectEl.selectedIndex].text : "এই রুম";
-                const wipeStaleData = confirm(`🌞 শুভ সকাল নোটিশ:\n"${activeRoomName}"-এ আগের শিফটের রোগীর তালিকা রয়ে গেছে!\n\nআজকের নতুন শিফটের শুরুতে পুরাতন তালিকা সম্পূর্ণ মুছে ফেলতে 'OK' ক্লিক করুন।`);
+                const wipeStaleData = confirm(`🌞 শুভ সকাল নোটিশ:\n"${activeRoomName}"-এ আগের শিফটের রোগীর তালিকা রয়ে গেছে!\n\nআজকের নতুন শিফটের শুরুতে পুরাতন তালিকা সম্পূর্ণ মুছে ফেলতে 'OK' ক্লিক করুন।`);
                 if (wipeStaleData) executeRoomResetPayload(roomId);
             }, 400);
         }
@@ -937,7 +954,7 @@
                 const downArrow = index < queueArray.length - 1 ? `<button class="order-btn" onclick="moveOrder('${roomId}', ${index}, 'down')">▼</button>` : `<button class="order-btn" style="visibility:hidden; pointer-events:none;">▼</button>`;
 
                 li.innerHTML = `
-                    <span>সিরিয়াল: ${serial}</span>
+                    <span>সিরিয়াল: ${serial}</span>
                     <div class="action-btns">
                         ${upArrow}
                         ${downArrow}
@@ -951,7 +968,7 @@
                 queueListDisplay.appendChild(li);
             });
         } else {
-            queueListDisplay.innerHTML = '<li style="color:#475569; text-align:center; padding:12px; font-size:15px; font-weight:bold; background:rgba(255,255,255,0.5); border-radius:8px;">কোনো রোগী অপেক্ষায় নেই।</li>';
+            queueListDisplay.innerHTML = '<li style="color:#475569; text-align:center; padding:12px; font-size:15px; font-weight:bold; background:rgba(255,255,255,0.5); border-radius:8px;">কোনো রোগী অপেক্ষায় নেই।</li>';
         }
     }
 
@@ -978,66 +995,172 @@
         return [...new Set(extracted)];
     }
 
+    /* একক ও ব্যাচ এন্ট্রিতে ক্রস-রুম ডুপ্লিকেট সতর্কতা ও স্থানান্তর সুবিধা */
     function addPatientToQueue() {
+        if (isDatabaseWriting) return;
         triggerHaptic(30);
         const roomId = getSelectedRoom();
         const inputField = document.getElementById('newPatientSerial');
         const rawInput = inputField.value.trim();
         
-        if (!rawInput) { alert("দয়া করে অন্তত একটি সিরিয়াল নম্বর লিখুন!"); inputField.focus(); return; }
+        if (!rawInput) { alert("দয়া করে অন্তত একটি সিরিয়াল নম্বর লিখুন!"); inputField.focus(); return; }
         
         const serialsToAdd = parseSerialInput(rawInput);
         if (serialsToAdd.length === 0) { alert("সঠিক সংখ্যা বা রেঞ্জ লিখুন (যেমন: 25 বা 20-25)!"); return; }
 
+        isDatabaseWriting = true;
         database.ref().once('value').then((snapshot) => {
             globalDataState = snapshot.val() || {};
-            let updates = {};
-            let roomData = globalDataState[roomId] || {};
             const todayStr = new Date().toLocaleDateString('en-CA');
-            let queueArray = getCleanQueueArray(roomData);
-            let holdArray = getCleanHoldArray(roomData);
-            let allEnlistedArray = getCleanAllEnlistedArray(roomData);
+            const targetRoomObj = globalRoomsConfig.find(r => r.id === roomId);
+            const targetRoomName = targetRoomObj ? targetRoomObj.name : "বর্তমান রুম";
 
-            let addedCount = 0;
-            serialsToAdd.forEach(serial => {
-                const sInt = parseInt(serial, 10);
-                if (!queueArray.some(s => parseInt(s, 10) === sInt) && 
-                    !holdArray.some(s => parseInt(s, 10) === sInt) &&
-                    (roomData.current === '--' || parseInt(roomData.current, 10) !== sInt)) {
-                    queueArray.push(serial);
-                    allEnlistedArray = addToAllEnlistedUnique(allEnlistedArray, serial);
-                    addedCount++;
-                }
+            // প্রতিটি রুমের সাময়িক স্টেট তৈরি করা হচ্ছে যাতে একসাথে একাধিক স্থানান্তর নির্ভুলভাবে করা যায়
+            let workingRooms = {};
+            globalRoomsConfig.forEach(r => {
+                const rData = globalDataState[r.id] || {};
+                workingRooms[r.id] = {
+                    current: rData.current || '--',
+                    queue: getCleanQueueArray(rData),
+                    hold: getCleanHoldArray(rData),
+                    allEnlisted: getCleanAllEnlistedArray(rData),
+                    lastResetDate: rData.lastResetDate || (r.id === roomId ? todayStr : "")
+                };
             });
 
-            if (addedCount === 0) {
-                alert("উক্ত সিরিয়াল নম্বর(গুলো) ইতিমধ্যেই তালিকায় যুক্ত আছে!");
+            if (!workingRooms[roomId]) {
+                workingRooms[roomId] = { current: '--', queue: [], hold: [], allEnlisted: [], lastResetDate: todayStr };
+            }
+
+            let modifiedRoomIds = new Set();
+            let addedCount = 0;
+            let transferredCount = 0;
+            let alreadyInTargetList = [];
+
+            for (let serial of serialsToAdd) {
+                const sInt = parseInt(serial, 10);
+                const targetState = workingRooms[roomId];
+
+                // ১. বর্তমান রুমেই ইতিমধ্যে আছে কিনা যাচাই
+                const inTargetCurrent = (targetState.current !== '--' && parseInt(targetState.current, 10) === sInt);
+                const inTargetQueue = targetState.queue.some(s => parseInt(s, 10) === sInt);
+                const inTargetHold = targetState.hold.some(s => parseInt(s, 10) === sInt);
+
+                if (inTargetCurrent || inTargetQueue || inTargetHold) {
+                    alreadyInTargetList.push(serial);
+                    continue;
+                }
+
+                // ২. অন্য কোনো রুমে ইতিমধ্যে যুক্ত আছে কিনা যাচাই
+                let foundOtherRoom = null;
+                let foundStatus = ""; // 'current' | 'queue' | 'hold'
+
+                for (let r of globalRoomsConfig) {
+                    if (r.id === roomId) continue;
+                    const otherState = workingRooms[r.id];
+                    if (otherState.current !== '--' && parseInt(otherState.current, 10) === sInt) {
+                        foundOtherRoom = r;
+                        foundStatus = 'current';
+                        break;
+                    }
+                    if (otherState.queue.some(s => parseInt(s, 10) === sInt)) {
+                        foundOtherRoom = r;
+                        foundStatus = 'queue';
+                        break;
+                    }
+                    if (otherState.hold.some(s => parseInt(s, 10) === sInt)) {
+                        foundOtherRoom = r;
+                        foundStatus = 'hold';
+                        break;
+                    }
+                }
+
+                if (foundOtherRoom) {
+                    let statusBangla = "অপেক্ষমাণ তালিকায়";
+                    if (foundStatus === 'current') statusBangla = "বর্তমানে ভেতরে";
+                    else if (foundStatus === 'hold') statusBangla = "হোল্ড (প্রস্তুতি) তালিকায়";
+
+                    const confirmTransfer = confirm(
+                        `⚠️ ডুপ্লিকেট সিরিয়াল নোটিশ:\n` +
+                        `সিরিয়াল নম্বর ${serial} ইতিমধ্যেই "${foundOtherRoom.name}"-এ (${statusBangla}) যুক্ত আছে।\n\n` +
+                        `আপনি কি রোগীকে "${foundOtherRoom.name}" থেকে সরিয়ে এই "${targetRoomName}"-এ স্থানান্তর (Transfer) করতে চান?\n\n` +
+                        `• স্থানান্তর করতে 'OK' চাপুন\n` +
+                        `• আগের রুমেই রেখে দিতে 'Cancel' চাপুন`
+                    );
+
+                    if (confirmTransfer) {
+                        const otherState = workingRooms[foundOtherRoom.id];
+                        if (foundStatus === 'current') {
+                            otherState.current = '--';
+                        } else if (foundStatus === 'queue') {
+                            otherState.queue = otherState.queue.filter(s => parseInt(s, 10) !== sInt);
+                        } else if (foundStatus === 'hold') {
+                            otherState.hold = otherState.hold.filter(s => parseInt(s, 10) !== sInt);
+                        }
+                        otherState.allEnlisted = removeFromAllEnlisted(otherState.allEnlisted, serial);
+                        modifiedRoomIds.add(foundOtherRoom.id);
+
+                        insertSerialPreservingOrder(targetState.queue, serial);
+                        targetState.allEnlisted = addToAllEnlistedUnique(targetState.allEnlisted, serial);
+                        modifiedRoomIds.add(roomId);
+                        transferredCount++;
+                    }
+                    continue;
+                }
+
+                // ৩. কোনো রুমেই না থাকলে বর্তমান রুমে স্বাভাবিক যুক্তকরণ (বিদ্যমান ম্যানুয়াল ক্রম বজায় রেখে)
+                insertSerialPreservingOrder(targetState.queue, serial);
+                targetState.allEnlisted = addToAllEnlistedUnique(targetState.allEnlisted, serial);
+                modifiedRoomIds.add(roomId);
+                addedCount++;
+            }
+
+            if (modifiedRoomIds.size === 0) {
+                isDatabaseWriting = false;
+                if (alreadyInTargetList.length > 0 && serialsToAdd.length === alreadyInTargetList.length) {
+                    alert(`সিরিয়াল নম্বর ${alreadyInTargetList.join(', ')} ইতিমধ্যেই এই রুমে যুক্ত আছে!`);
+                }
+                inputField.value = '';
+                inputField.focus();
                 return;
             }
 
-            queueArray.sort((a, b) => parseInt(a) - parseInt(b));
-
-            updates[roomId] = {
-                current: roomData.current || '--',
-                queue: queueArray,
-                hold: holdArray.length > 0 ? holdArray : null,
-                allEnlisted: allEnlistedArray,
-                lastResetDate: roomData.lastResetDate || todayStr
-            };
+            let updates = {};
+            modifiedRoomIds.forEach(rId => {
+                const st = workingRooms[rId];
+                updates[rId] = {
+                    current: st.current || '--',
+                    queue: st.queue.length > 0 ? st.queue : null,
+                    hold: st.hold.length > 0 ? st.hold : null,
+                    allEnlisted: st.allEnlisted.length > 0 ? st.allEnlisted : null,
+                    lastResetDate: st.lastResetDate || (rId === roomId ? todayStr : "")
+                };
+            });
             updates['authSecret'] = "INMAS-Mitford2026!";
-            
-            const label = serialsToAdd.length > 1 ? `${addedCount}টি সিরিয়াল যুক্তকরণ` : `সিরিয়াল ${serialsToAdd[0]} যুক্তকরণ`;
-            pushUndoSnapshot(label, updates); 
+
+            let actionSummaryParts = [];
+            if (addedCount > 0) actionSummaryParts.push(`${addedCount}টি নতুন যুক্ত`);
+            if (transferredCount > 0) actionSummaryParts.push(`${transferredCount}টি অন্য রুম থেকে স্থানান্তর`);
+            const label = (serialsToAdd.length === 1 && transferredCount === 1)
+                ? `সিরিয়াল ${serialsToAdd[0]} স্থানান্তর`
+                : (serialsToAdd.length === 1 && addedCount === 1)
+                    ? `সিরিয়াল ${serialsToAdd[0]} যুক্তকরণ`
+                    : actionSummaryParts.join(' ও ');
+
+            pushUndoSnapshot(label, updates);
 
             database.ref().update(updates).then(() => {
+                isDatabaseWriting = false;
                 inputField.value = '';
-                inputField.focus(); 
-            });
-        });
+                inputField.focus();
+            }).catch(() => { isDatabaseWriting = false; });
+        }).catch(() => { isDatabaseWriting = false; });
     }
 
     function putOnHold(roomId, index, serial) {
+        if (isDatabaseWriting) return;
         triggerHaptic(30);
+        isDatabaseWriting = true;
         database.ref().once('value').then((snapshot) => {
             globalDataState = snapshot.val() || {};
             const roomData = globalDataState[roomId] || {};
@@ -1059,13 +1182,15 @@
             };
             updates['authSecret'] = "INMAS-Mitford2026!";
 
-            pushUndoSnapshot(`সিরিয়াল ${serial} হোল্ডে নেওয়া`, updates);
-            database.ref().update(updates);
-        });
+            pushUndoSnapshot(`সিরিয়াল ${serial} হোল্ডে নেওয়া`, updates);
+            database.ref().update(updates).then(() => { isDatabaseWriting = false; }).catch(() => { isDatabaseWriting = false; });
+        }).catch(() => { isDatabaseWriting = false; });
     }
 
     function restoreFromHold(roomId, hIndex, serial) {
+        if (isDatabaseWriting) return;
         triggerHaptic(30);
+        isDatabaseWriting = true;
         database.ref().once('value').then((snapshot) => {
             globalDataState = snapshot.val() || {};
             const roomData = globalDataState[roomId] || {};
@@ -1087,13 +1212,15 @@
             updates['authSecret'] = "INMAS-Mitford2026!";
 
             recentlyMovedSerial = serial;
-            pushUndoSnapshot(`হোল্ড থেকে সিরিয়াল ${serial} লাইনে ফেরত`, updates);
-            database.ref().update(updates);
-        });
+            pushUndoSnapshot(`হোল্ড থেকে সিরিয়াল ${serial} লাইনে ফেরত`, updates);
+            database.ref().update(updates).then(() => { isDatabaseWriting = false; }).catch(() => { isDatabaseWriting = false; });
+        }).catch(() => { isDatabaseWriting = false; });
     }
 
     function deleteHoldItem(roomId, hIndex, serial) {
-        if (!confirm(`আপনি কি নিশ্চিতভাবে হোল্ডে থাকা সিরিয়াল ${serial}-কে বাদ দিতে চান?`)) return;
+        if (isDatabaseWriting) return;
+        if (!confirm(`আপনি কি নিশ্চিতভাবে হোল্ডে থাকা সিরিয়াল ${serial}-কে বাদ দিতে চান?`)) return;
+        isDatabaseWriting = true;
         database.ref().once('value').then((snapshot) => {
             globalDataState = snapshot.val() || {};
             const roomData = globalDataState[roomId] || {};
@@ -1109,19 +1236,20 @@
                 current: roomData.current || '--',
                 queue: queueArray.length > 0 ? queueArray : null,
                 hold: holdArray.length > 0 ? holdArray : null,
-                allEnlisted: allEnlistedArray,
+                allEnlisted: allEnlistedArray.length > 0 ? allEnlistedArray : null,
                 lastResetDate: roomData.lastResetDate || ""
             };
             updates['authSecret'] = "INMAS-Mitford2026!";
 
-            pushUndoSnapshot(`হোল্ড থেকে সিরিয়াল ${serial} মোছা`, updates);
-            database.ref().update(updates);
-        });
+            pushUndoSnapshot(`হোল্ড থেকে সিরিয়াল ${serial} মোছা`, updates);
+            database.ref().update(updates).then(() => { isDatabaseWriting = false; }).catch(() => { isDatabaseWriting = false; });
+        }).catch(() => { isDatabaseWriting = false; });
     }
 
     function transferPatient(fromRoom, index, serial) {
+        if (isDatabaseWriting) return;
         triggerHaptic(30);
-        let optionsPrompt = "সিরিয়াল নম্বর " + serial + "-কে অন্য রুমে স্থানান্তর করুন:\n";
+        let optionsPrompt = "সিরিয়াল নম্বর " + serial + "-কে অন্য রুমে স্থানান্তর করুন:\n";
         globalRoomsConfig.forEach((r, idx) => {
             if (r.id !== fromRoom) optionsPrompt += `\n[ ${idx + 1} ] চাপুন - ${r.name}-এ পাঠানোর জন্য`;
         });
@@ -1130,12 +1258,13 @@
         if (selectionInput === null) return;
         
         const pickedIdx = parseInt(selectionInput.trim()) - 1;
-        if (isNaN(pickedIdx) || pickedIdx < 0 || pickedIdx >= globalRoomsConfig.length) { alert("ভুল নম্বর নির্বাচন করা হয়েছে!"); return; }
+        if (isNaN(pickedIdx) || pickedIdx < 0 || pickedIdx >= globalRoomsConfig.length) { alert("ভুল নম্বর নির্বাচন করা হয়েছে!"); return; }
         
         const targetRoomId = globalRoomsConfig[pickedIdx].id;
         const targetRoomName = globalRoomsConfig[pickedIdx].name;
         if (targetRoomId === fromRoom) { alert("রোগী ইতিমধ্যেই এই রুমে তালিকাভুক্ত আছেন!"); return; }
 
+        isDatabaseWriting = true;
         database.ref().once('value').then((snapshot) => {
             globalDataState = snapshot.val() || {};
 
@@ -1150,8 +1279,7 @@
             let targetQueue = getCleanQueueArray(targetRoomData);
             let targetHold = getCleanHoldArray(targetRoomData);
             let targetAllEnlisted = getCleanAllEnlistedArray(targetRoomData);
-            targetQueue.push(serial);
-            targetQueue.sort((a, b) => parseInt(a) - parseInt(b));
+            insertSerialPreservingOrder(targetQueue, serial);
             targetAllEnlisted = addToAllEnlistedUnique(targetAllEnlisted, serial);
 
             let updates = {};
@@ -1159,15 +1287,17 @@
             updates[targetRoomId] = { current: targetRoomData.current || '--', queue: targetQueue, hold: targetHold.length > 0 ? targetHold : null, allEnlisted: targetAllEnlisted, lastResetDate: targetRoomData.lastResetDate || "" };
             updates['authSecret'] = "INMAS-Mitford2026!";
 
-            pushUndoSnapshot(`সিরিয়াল ${serial} ➔ ${targetRoomName}-এ স্থানান্তর`, updates); 
-            database.ref().update(updates);
-        });
+            pushUndoSnapshot(`সিরিয়াল ${serial} ➔ ${targetRoomName}-এ স্থানান্তর`, updates); 
+            database.ref().update(updates).then(() => { isDatabaseWriting = false; }).catch(() => { isDatabaseWriting = false; });
+        }).catch(() => { isDatabaseWriting = false; });
     }
 
     function callNextPatient() {
+        if (isDatabaseWriting) return;
         triggerHaptic(50);
         const roomId = getSelectedRoom();
         
+        isDatabaseWriting = true;
         database.ref().once('value').then((snapshot) => {
             globalDataState = snapshot.val() || {};
             const roomData = globalDataState[roomId] || {};
@@ -1175,7 +1305,11 @@
             let holdArray = getCleanHoldArray(roomData);
             let allEnlistedArray = getCleanAllEnlistedArray(roomData);
             
-            if (queueArray.length === 0) { alert("এই রুমের ওয়েটিং লিস্ট বর্তমানে খালি!"); return; }
+            if (queueArray.length === 0) { 
+                isDatabaseWriting = false;
+                alert("এই রুমের ওয়েটিং লিস্ট বর্তমানে খালি!"); 
+                return; 
+            }
             
             const nextSerial = queueArray.shift();
             allEnlistedArray = addToAllEnlistedUnique(allEnlistedArray, nextSerial);
@@ -1190,13 +1324,15 @@
             };
             updates['authSecret'] = "INMAS-Mitford2026!";
             
-            pushUndoSnapshot(`পরবর্তী সিরিয়াল ${nextSerial} কল`, updates); 
-            database.ref().update(updates);
-        });
+            pushUndoSnapshot(`পরবর্তী সিরিয়াল ${nextSerial} কল`, updates); 
+            database.ref().update(updates).then(() => { isDatabaseWriting = false; }).catch(() => { isDatabaseWriting = false; });
+        }).catch(() => { isDatabaseWriting = false; });
     }
 
     function moveOrder(roomId, index, direction) {
+        if (isDatabaseWriting) return;
         triggerHaptic(20);
+        isDatabaseWriting = true;
         database.ref().once('value').then((snapshot) => {
             globalDataState = snapshot.val() || {};
             const roomData = globalDataState[roomId] || {};
@@ -1205,7 +1341,10 @@
             let allEnlistedArray = getCleanAllEnlistedArray(roomData);
 
             const targetIndex = direction === 'up' ? index - 1 : index + 1;
-            if (targetIndex < 0 || targetIndex >= queueArray.length) return;
+            if (targetIndex < 0 || targetIndex >= queueArray.length) {
+                isDatabaseWriting = false;
+                return;
+            }
 
             const serial = queueArray[index];
             const temp = queueArray[index];
@@ -1218,15 +1357,17 @@
 
             recentlyMovedSerial = serial;
             const dirText = direction === 'up' ? '১ ধাপ উপরে' : '১ ধাপ নিচে';
-            pushUndoSnapshot(`সিরিয়াল ${serial}-কে ${dirText}`, updates); 
-            database.ref().update(updates);
-        });
+            pushUndoSnapshot(`সিরিয়াল ${serial}-কে ${dirText}`, updates); 
+            database.ref().update(updates).then(() => { isDatabaseWriting = false; }).catch(() => { isDatabaseWriting = false; });
+        }).catch(() => { isDatabaseWriting = false; });
     }
 
     function callSpecificPatient(roomId, index, serial) {
+        if (isDatabaseWriting) return;
         triggerHaptic(40);
-        if (!confirm(`জরুরী ডাক (Emergency Override):\nআপনি কি নিশ্চিতভাবে সিরিয়াল নম্বর ${serial}-কে এখনই ভেতরে ডাকতে চান?`)) return;
+        if (!confirm(`জরুরী ডাক (Emergency Override):\nআপনি কি নিশ্চিতভাবে সিরিয়াল নম্বর ${serial}-কে এখনই ভেতরে ডাকতে চান?`)) return;
         
+        isDatabaseWriting = true;
         database.ref().once('value').then((snapshot) => {
             globalDataState = snapshot.val() || {};
             const roomData = globalDataState[roomId] || {};
@@ -1240,15 +1381,24 @@
             updates[roomId] = { current: serial, queue: queueArray.length > 0 ? queueArray : null, hold: holdArray.length > 0 ? holdArray : null, allEnlisted: allEnlistedArray, lastResetDate: roomData.lastResetDate || "" };
             updates['authSecret'] = "INMAS-Mitford2026!";
             
-            pushUndoSnapshot(`জরুরী কল: সিরিয়াল ${serial}`, updates); 
-            database.ref().update(updates);
-        });
+            pushUndoSnapshot(`জরুরী কল: সিরিয়াল ${serial}`, updates); 
+            database.ref().update(updates).then(() => { isDatabaseWriting = false; }).catch(() => { isDatabaseWriting = false; });
+        }).catch(() => { isDatabaseWriting = false; });
     }
 
     function editQueueItem(roomId, index, currentSerial) {
-        const newSerial = prompt("সিরিয়াল নম্বর পরিবর্তন করুন:", currentSerial);
+        if (isDatabaseWriting) return;
+        const newSerial = prompt("সিরিয়াল নম্বর পরিবর্তন করুন:", currentSerial);
         if (newSerial === null || newSerial.trim() === "") return;
         
+        const parsedNewInt = parseInt(newSerial.trim(), 10);
+        if (isNaN(parsedNewInt) || parsedNewInt <= 0) {
+            alert("দয়া করে একটি সঠিক সিরিয়াল নম্বর লিখুন!");
+            return;
+        }
+        const newSerialClean = String(parsedNewInt);
+
+        isDatabaseWriting = true;
         database.ref().once('value').then((snapshot) => {
             globalDataState = snapshot.val() || {};
             const roomData = globalDataState[roomId] || {};
@@ -1257,10 +1407,9 @@
             let allEnlistedArray = getCleanAllEnlistedArray(roomData);
 
             const oldSerial = queueArray[index];
-            const newSerialClean = newSerial.trim();
             
+            // বিদ্যমান ম্যানুয়াল অবস্থান অক্ষুণ্ণ রেখেই সিরিয়াল নম্বর পরিবর্তন করা হচ্ছে
             queueArray[index] = newSerialClean;
-            queueArray.sort((a, b) => parseInt(a) - parseInt(b));
 
             allEnlistedArray = removeFromAllEnlisted(allEnlistedArray, oldSerial);
             allEnlistedArray = addToAllEnlistedUnique(allEnlistedArray, newSerialClean);
@@ -1269,15 +1418,17 @@
             updates[roomId] = { current: roomData.current || '--', queue: queueArray, hold: holdArray.length > 0 ? holdArray : null, allEnlisted: allEnlistedArray, lastResetDate: roomData.lastResetDate || "" };
             updates['authSecret'] = "INMAS-Mitford2026!";
             
-            pushUndoSnapshot(`সিরিয়াল ${oldSerial} ➔ ${newSerialClean} সম্পাদনা`, updates); 
-            database.ref().update(updates);
-        });
+            pushUndoSnapshot(`সিরিয়াল ${oldSerial} ➔ ${newSerialClean} সম্পাদনা`, updates); 
+            database.ref().update(updates).then(() => { isDatabaseWriting = false; }).catch(() => { isDatabaseWriting = false; });
+        }).catch(() => { isDatabaseWriting = false; });
     }
 
     function deleteQueueItem(roomId, index) {
+        if (isDatabaseWriting) return;
         triggerHaptic(30);
-        if (!confirm("আপনি কি নিশ্চিতভাবে এই রোগীকে ওয়েটিং লিস্ট থেকে বাদ দিতে চান?")) return;
+        if (!confirm("আপনি কি নিশ্চিতভাবে এই রোগীকে ওয়েটিং লিস্ট থেকে বাদ দিতে চান?")) return;
         
+        isDatabaseWriting = true;
         database.ref().once('value').then((snapshot) => {
             globalDataState = snapshot.val() || {};
             const roomData = globalDataState[roomId] || {};
@@ -1290,12 +1441,12 @@
             allEnlistedArray = removeFromAllEnlisted(allEnlistedArray, deletedSerial);
 
             let updates = {};
-            updates[roomId] = { current: roomData.current || '--', queue: queueArray.length > 0 ? queueArray : null, hold: holdArray.length > 0 ? holdArray : null, allEnlisted: allEnlistedArray, lastResetDate: roomData.lastResetDate || "" };
+            updates[roomId] = { current: roomData.current || '--', queue: queueArray.length > 0 ? queueArray : null, hold: holdArray.length > 0 ? holdArray : null, allEnlisted: allEnlistedArray.length > 0 ? allEnlistedArray : null, lastResetDate: roomData.lastResetDate || "" };
             updates['authSecret'] = "INMAS-Mitford2026!";
             
-            pushUndoSnapshot(`সিরিয়াল ${deletedSerial} মুছে ফেলা`, updates); 
-            database.ref().update(updates);
-        });
+            pushUndoSnapshot(`সিরিয়াল ${deletedSerial} মুছে ফেলা`, updates); 
+            database.ref().update(updates).then(() => { isDatabaseWriting = false; }).catch(() => { isDatabaseWriting = false; });
+        }).catch(() => { isDatabaseWriting = false; });
     }
 
     function exportDailyShiftReport() {
@@ -1344,7 +1495,7 @@
 
         if (navigator.clipboard && navigator.clipboard.writeText) {
             navigator.clipboard.writeText(reportText).then(() => {
-                alert(`✅ আজকের শিফট রিপোর্ট ক্লিপবোর্ডে কপি হয়েছে!\n\n${reportText}`);
+                alert(`✅ আজকের শিফট রিপোর্ট ক্লিপবোর্ডে কপি হয়েছে!\n\n${reportText}`);
             }).catch(() => {
                 alert(reportText);
             });
@@ -1382,7 +1533,7 @@
 
         database.ref().update(updates).then(() => {
             localWarnedState[roomId] = true; 
-            alert("রুমের ডেটা সফলভাবে রিসেট করা হয়েছে।");
+            alert("রুমের ডেটা সফলভাবে রিসেট করা হয়েছে।");
         });
     }
 </script>
