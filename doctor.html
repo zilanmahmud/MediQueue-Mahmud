@@ -453,31 +453,11 @@
             .action-btns { display: grid; grid-template-columns: repeat(3, 1fr); grid-auto-rows: 50px; }
             .action-btns button { min-height: 50px; height: 50px; padding: 6px 4px; white-space: nowrap; font-size: 15px; }
         }
-        .login-overlay { position: fixed; inset: 0; z-index: 1000; background: #0f172a; display: flex; align-items: center; justify-content: center; padding: 16px; box-sizing: border-box; }
-        .login-card { background: #ffffff; border-radius: 16px; padding: 24px; width: 100%; max-width: 380px; box-shadow: 0 10px 40px rgba(0,0,0,0.5); box-sizing: border-box; text-align: center; }
-        .login-card h2 { color: #1a73e8; margin: 0 0 6px 0; font-size: 24px; }
-        .login-card p { color: #475569; font-size: 14px; margin: 0 0 14px 0; }
-        .login-card input { width: 100%; padding: 14px; font-size: 17px; border: 2px solid #cbd5e1; border-radius: 8px; margin-bottom: 12px; box-sizing: border-box; }
-        .login-card button { width: 100%; min-height: 52px; font-size: 18px; font-weight: bold; color: #fff; background: #16a34a; border: none; border-radius: 10px; cursor: pointer; }
-        .login-error { color: #b91c1c; font-size: 14px; font-weight: bold; margin-top: 10px; min-height: 18px; }
-        .logout-btn { width: 100%; min-height: 44px; margin-top: 12px; background: #e2e8f0; color: #334155; border: 2px solid #94a3b8; border-radius: 8px; font-weight: bold; font-size: 14px; cursor: pointer; }
     </style>
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-database-compat.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
 </head>
 <body>
-
-<div class="login-overlay" id="loginOverlay">
-    <div class="login-card">
-        <h2>🔐 MediQueue লগইন</h2>
-        <p id="loginHint">লোড হচ্ছে…</p>
-        <input type="email" id="loginEmail" autocomplete="username" placeholder="ইমেইল (Email)">
-        <input type="password" id="loginPassword" autocomplete="current-password" placeholder="পাসওয়ার্ড (Password)" onkeydown="if(event.key === 'Enter') doLogin();">
-        <button onclick="doLogin()">লগইন করুন</button>
-        <div class="login-error" id="loginError"></div>
-    </div>
-</div>
 
 <div class="card" id="mainWorkspaceCard">
     <div class="room-banner" id="roomBanner"></div>
@@ -552,7 +532,6 @@
         <button class="report-btn" onclick="exportDailyShiftReport()">📋 শিফট রিপোর্ট কপি</button>
         <button class="reset-btn" id="resetRoomBtn" onclick="resetActiveRoomOnly()">🧹 রুমের ডেটা রিসেট</button>
     </div>
-    <button class="logout-btn" onclick="doLogout()">🚪 লগআউট (এই ডিভাইস থেকে)</button>
 </div>
 
 <script>
@@ -569,48 +548,12 @@
 
     firebase.initializeApp(firebaseConfig);
     const database = firebase.database();
-    const auth = firebase.auth();
 
-    /* লগইন: একবার লগইন করলে ব্রাউজার মনে রাখে। লগইন ছাড়া কোনো পরিবর্তন সেভ হবে না। */
-    auth.onAuthStateChanged(function(user) {
-        const ov = document.getElementById('loginOverlay');
-        if (user) {
-            ov.style.display = 'none';
-        } else {
-            ov.style.display = 'flex';
-            document.getElementById('loginHint').innerText = 'পরিবর্তন করতে ইমেইল ও পাসওয়ার্ড দিয়ে লগইন করুন।';
-        }
-    });
-
-    function doLogin() {
-        const email = document.getElementById('loginEmail').value.trim();
-        const pass = document.getElementById('loginPassword').value;
-        const errBox = document.getElementById('loginError');
-        errBox.innerText = '';
-        if (!email || !pass) { errBox.innerText = 'ইমেইল ও পাসওয়ার্ড দুটোই লিখুন।'; return; }
-        auth.signInWithEmailAndPassword(email, pass).then(function() {
-            document.getElementById('loginPassword').value = '';
-        }).catch(function(err) {
-            const c = (err && err.code) || '';
-            if (c.indexOf('network') !== -1) errBox.innerText = 'ইন্টারনেট সংযোগ নেই। আবার চেষ্টা করুন।';
-            else if (c.indexOf('too-many') !== -1) errBox.innerText = 'অনেকবার ভুল হয়েছে। কিছুক্ষণ পর চেষ্টা করুন।';
-            else errBox.innerText = 'ইমেইল বা পাসওয়ার্ড ভুল।';
-        });
-    }
-
-    function doLogout() {
-        if (confirm('এই ডিভাইস থেকে লগআউট করতে চান? আবার পরিবর্তন করতে লগইন লাগবে।')) auth.signOut();
-    }
-
+    /* সেভ ব্যর্থ হলে স্পষ্ট সতর্কবার্তা (আগে নীরবে ব্যর্থ হতো) */
     function handleWriteError(err) {
         isDatabaseWriting = false;
-        const code = (err && err.code) || '';
         const msg = (err && err.message) || '';
-        if (code === 'PERMISSION_DENIED' || /permission_denied/i.test(msg)) {
-            alert('⚠️ পরিবর্তন সেভ হয়নি: অনুমতি নেই।\nদয়া করে লগআউট করে আবার লগইন করুন।');
-        } else {
-            alert('⚠️ পরিবর্তন সেভ হয়নি। ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন।' + (msg ? '\n(' + msg + ')' : ''));
-        }
+        alert('⚠️ পরিবর্তন সেভ হয়নি। ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন।' + (msg ? '\n(' + msg + ')' : ''));
     }
     
     let globalDataState = {};
@@ -1030,6 +973,7 @@
         isDatabaseWriting = true;
         const lastAction = undoHistoryStack.pop();
         let updates = JSON.parse(JSON.stringify(lastAction.backupPayload));
+        updates['authSecret'] = "INMAS-Mitford2026!";
 
         database.ref().update(updates).then(() => {
             isDatabaseWriting = false;
@@ -1294,6 +1238,7 @@
                     lastResetDate: st.lastResetDate || (rId === roomId ? todayStr : "")
                 };
             });
+            updates['authSecret'] = "INMAS-Mitford2026!";
 
             let actionSummaryParts = [];
             if (addedCount > 0) actionSummaryParts.push(`${addedCount}টি নতুন যুক্ত`);
@@ -1337,6 +1282,7 @@
                 allEnlisted: allEnlistedArray,
                 lastResetDate: roomData.lastResetDate || ""
             };
+            updates['authSecret'] = "INMAS-Mitford2026!";
 
             pushUndoSnapshot(`সিরিয়াল ${serial} হোল্ডে নেওয়া`, updates);
             database.ref().update(updates).then(() => { isDatabaseWriting = false; }).catch(handleWriteError);
@@ -1365,6 +1311,7 @@
                 allEnlisted: allEnlistedArray,
                 lastResetDate: roomData.lastResetDate || ""
             };
+            updates['authSecret'] = "INMAS-Mitford2026!";
 
             recentlyMovedSerial = serial;
             pushUndoSnapshot(`হোল্ড থেকে সিরিয়াল ${serial} লাইনে ফেরত`, updates);
@@ -1394,6 +1341,7 @@
                 allEnlisted: allEnlistedArray.length > 0 ? allEnlistedArray : null,
                 lastResetDate: roomData.lastResetDate || ""
             };
+            updates['authSecret'] = "INMAS-Mitford2026!";
 
             pushUndoSnapshot(`হোল্ড থেকে সিরিয়াল ${serial} মোছা`, updates);
             database.ref().update(updates).then(() => { isDatabaseWriting = false; }).catch(handleWriteError);
@@ -1439,6 +1387,7 @@
             let updates = {};
             updates[fromRoom] = { current: fromRoomData.current || '--', queue: fromQueue.length > 0 ? fromQueue : null, hold: fromHold.length > 0 ? fromHold : null, allEnlisted: fromAllEnlisted.length > 0 ? fromAllEnlisted : null, lastResetDate: fromRoomData.lastResetDate || "" };
             updates[targetRoomId] = { current: targetRoomData.current || '--', queue: targetQueue, hold: targetHold.length > 0 ? targetHold : null, allEnlisted: targetAllEnlisted, lastResetDate: targetRoomData.lastResetDate || "" };
+            updates['authSecret'] = "INMAS-Mitford2026!";
 
             pushUndoSnapshot(`সিরিয়াল ${serial} ➔ ${targetRoomName}-এ স্থানান্তর`, updates); 
             database.ref().update(updates).then(() => { isDatabaseWriting = false; }).catch(handleWriteError);
@@ -1475,6 +1424,7 @@
                 allEnlisted: allEnlistedArray,
                 lastResetDate: roomData.lastResetDate || new Date().toLocaleDateString('en-CA')
             };
+            updates['authSecret'] = "INMAS-Mitford2026!";
             
             pushUndoSnapshot(`পরবর্তী সিরিয়াল ${nextSerial} কল`, updates); 
             database.ref().update(updates).then(() => { isDatabaseWriting = false; }).catch(handleWriteError);
@@ -1505,6 +1455,7 @@
 
             let updates = {};
             updates[roomId] = { current: roomData.current || '--', queue: queueArray, hold: holdArray.length > 0 ? holdArray : null, allEnlisted: allEnlistedArray, lastResetDate: roomData.lastResetDate || "" };
+            updates['authSecret'] = "INMAS-Mitford2026!";
 
             recentlyMovedSerial = serial;
             const dirText = direction === 'up' ? '১ ধাপ উপরে' : '১ ধাপ নিচে';
@@ -1530,6 +1481,7 @@
 
             let updates = {};
             updates[roomId] = { current: serial, queue: queueArray.length > 0 ? queueArray : null, hold: holdArray.length > 0 ? holdArray : null, allEnlisted: allEnlistedArray, lastResetDate: roomData.lastResetDate || "" };
+            updates['authSecret'] = "INMAS-Mitford2026!";
             
             pushUndoSnapshot(`জরুরী কল: সিরিয়াল ${serial}`, updates); 
             database.ref().update(updates).then(() => { isDatabaseWriting = false; }).catch(handleWriteError);
@@ -1566,6 +1518,7 @@
 
             let updates = {};
             updates[roomId] = { current: roomData.current || '--', queue: queueArray, hold: holdArray.length > 0 ? holdArray : null, allEnlisted: allEnlistedArray, lastResetDate: roomData.lastResetDate || "" };
+            updates['authSecret'] = "INMAS-Mitford2026!";
             
             pushUndoSnapshot(`সিরিয়াল ${oldSerial} ➔ ${newSerialClean} সম্পাদনা`, updates); 
             database.ref().update(updates).then(() => { isDatabaseWriting = false; }).catch(handleWriteError);
@@ -1591,6 +1544,7 @@
 
             let updates = {};
             updates[roomId] = { current: roomData.current || '--', queue: queueArray.length > 0 ? queueArray : null, hold: holdArray.length > 0 ? holdArray : null, allEnlisted: allEnlistedArray.length > 0 ? allEnlistedArray : null, lastResetDate: roomData.lastResetDate || "" };
+            updates['authSecret'] = "INMAS-Mitford2026!";
             
             pushUndoSnapshot(`সিরিয়াল ${deletedSerial} মুছে ফেলা`, updates); 
             database.ref().update(updates).then(() => { isDatabaseWriting = false; }).catch(handleWriteError);
@@ -1675,6 +1629,7 @@
             allEnlisted: null, 
             lastResetDate: todayStr 
         };
+        updates['authSecret'] = "INMAS-Mitford2026!";
 
         pushUndoSnapshot(`"${activeRoomName}" সম্পূর্ণ রিসেট`, updates); 
 
