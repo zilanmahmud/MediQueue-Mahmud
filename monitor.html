@@ -270,7 +270,7 @@
                     badgeHtml += `<div class="token-badge">${serial}${est}</div>`;
                 });
                 gridElement.innerHTML = badgeHtml;
-                legend.innerText = !SHOW_WAIT_ESTIMATE ? '' : (avg ? 'নিচে আনুমানিক অপেক্ষার সময়, মিনিটে (estimated waiting time at the bottom,in minutes)' : '⏱ আনুমানিক অপেক্ষার সময় গণনা চলছে… (estimating wait time…)');
+                legend.innerText = !SHOW_WAIT_ESTIMATE ? '' : (avg ? 'নিচে আনুমানিক অপেক্ষার সময়, মিনিটে (estimated waiting time at the bottom, in minutes)' : '⏱ আনুমানিক অপেক্ষার সময় গণনা চলছে… (estimating wait time…)');
             } else {
                 gridElement.innerHTML = '<div style="color: #475569; font-size: 2.2vmin; margin-top: 2vmin; font-weight: bold;">নেই / ফাঁকা (None / Empty)</div>';
                 legend.innerText = '';
