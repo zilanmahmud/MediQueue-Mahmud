@@ -5,215 +5,40 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>ওয়েটিং রুম ডিসপ্লে (Waiting Room Display) - MediQueue Terminal Suite</title>
     <style>
-        body { 
-            font-family: 'Segoe UI', Arial, SolaimanLipi, sans-serif; 
-            background: #0f172a; 
-            color: white; 
-            margin: 0; 
-            padding: 1.5vmin; 
-            overflow: hidden; 
-            height: 100vh; 
-            width: 100vw;
-            box-sizing: border-box; 
-            display: flex;
-            flex-direction: column;
-        }
+        body { font-family: 'Segoe UI', Arial, SolaimanLipi, sans-serif; background: #0f172a; color: white; margin: 0; padding: 1.5vmin; overflow: hidden; height: 100vh; width: 100vw; box-sizing: border-box; display: flex; flex-direction: column; }
 
-        /* FLEX MASTER HEADER WITH INTEGRATED DIGITAL CLOCK */
-        .header-wrapper {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            background: #1e293b; 
-            border: 1px solid #334155;
-            border-radius: 12px;
-            padding: 1vmin 2vw;
-            margin-bottom: 1.5vmin;
-            flex-shrink: 0;
-        }
-        .header-left h1 { 
-            margin: 0; 
-            font-size: 3.2vmin; 
-            color: #38bdf8; 
-            font-weight: bold; 
-        }
-        
-        .audio-notice { 
-            font-size: 1.6vmin; 
-            color: #4ade80; 
-            margin: 0.4vh 0 0 0; 
-            cursor: pointer; 
-            text-decoration: none; 
-            font-weight: 600;
-            display: inline-block;
-            transition: color 0.2s ease;
-        }
+        .header-wrapper { display: flex; justify-content: space-between; align-items: center; background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 1vmin 2vw; margin-bottom: 1.5vmin; flex-shrink: 0; }
+        .header-left h1 { margin: 0; font-size: 3.2vmin; color: #38bdf8; font-weight: bold; }
+        .audio-notice { font-size: 1.6vmin; color: #4ade80; margin: 0.4vh 0 0 0; cursor: pointer; font-weight: 600; display: inline-block; }
+        .header-right-clock { text-align: right; font-family: 'Courier New', Courier, monospace, Arial; background: #0f172a; padding: 0.8vmin 1.5vw; border-radius: 8px; border: 1px solid #475569; min-width: 18vw; }
+        .clock-time { font-size: 3.2vmin; font-weight: bold; color: #22c55e; line-height: 1; }
+        .clock-date { font-size: 1.3vmin; color: #94a3b8; margin-top: 0.2vh; font-family: 'Segoe UI', Arial, sans-serif; }
 
-        /* Elegant High-Visibility Clock Styling */
-        .header-right-clock {
-            text-align: right;
-            font-family: 'Courier New', Courier, monospace, Arial;
-            background: #0f172a;
-            padding: 0.8vmin 1.5vw;
-            border-radius: 8px;
-            border: 1px solid #475569;
-            min-width: 18vw;
-        }
-        .clock-time {
-            font-size: 3.2vmin;
-            font-weight: bold;
-            color: #22c55e; 
-            line-height: 1;
-        }
-        .clock-date {
-            font-size: 1.3vmin;
-            color: #94a3b8;
-            margin-top: 0.2vh;
-            font-family: 'Segoe UI', Arial, sans-serif;
-        }
-        
-        /* LAYOUT CORE: Splitting numbers framework from visual media slider */
-        .main-layout-container {
-            display: flex;
-            flex-grow: 1;
-            gap: 1.5vmin;
-            min-height: 0;
-            width: 100%;
-        }
+        .main-layout-container { display: flex; flex-grow: 1; gap: 1.5vmin; min-height: 0; width: 100%; }
+        .grid-workspace { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1.5vmin; width: 60%; height: 100%; min-height: 0; }
 
-        /* room dashboard layout allocation */
-        .grid-workspace { 
-            display: grid; 
-            grid-template-columns: repeat(2, 1fr); 
-            gap: 1.5vmin; 
-            width: 60%;
-            height: 100%;
-            min-height: 0; 
-        }
-        
-        /* awareness sidebar allocation */
-        .awareness-sidebar {
-            width: 40%;
-            height: 100%;
-            background: #1e293b;
-            border: 2px solid #475569;
-            border-radius: 16px;
-            box-sizing: border-box;
-            overflow: hidden;
-            display: flex;
-            flex-direction: column;
-            position: relative;
-        }
-        .sidebar-caption {
-            background: #111827;
-            padding: 1.2vmin;
-            text-align: center;
-            font-size: 1.8vmin;
-            font-weight: bold;
-            color: #38bdf8;
-            border-bottom: 1px solid #334155;
-            letter-spacing: 0.5px;
-        }
-        .poster-viewport {
-            flex-grow: 1;
-            width: 100%;
-            position: relative;
-            background: #0f172a;
-        }
-        
-        /* লো-এন্ড জিপইউ এর জন্য ট্রানজিশন অপ্টিমাইজেশন করা হয়েছে */
-        .poster-viewport img {
-            position: absolute;
-            width: 100%;
-            height: 100%;
-            text-align: center;
-            object-fit: contain; 
-            opacity: 1;
-            transition: opacity 0.4s ease-in-out; 
-        }
+        .awareness-sidebar { width: 40%; height: 100%; background: #1e293b; border: 2px solid #475569; border-radius: 16px; box-sizing: border-box; overflow: hidden; display: flex; flex-direction: column; position: relative; }
+        .sidebar-caption { background: #111827; padding: 1.2vmin; text-align: center; font-size: 1.8vmin; font-weight: bold; color: #38bdf8; border-bottom: 1px solid #334155; }
+        .poster-viewport { flex-grow: 1; width: 100%; position: relative; background: #0f172a; }
+        .poster-viewport img { position: absolute; width: 100%; height: 100%; object-fit: contain; opacity: 1; transition: opacity 0.4s ease-in-out; }
 
-        /* CARD INNER STYLES */
-        .room-card { 
-            background: #1e293b; 
-            border-radius: 16px; 
-            display: flex; 
-            flex-direction: column; 
-            justify-content: flex-start; 
-            align-items: center; 
-            padding: 1.5vmin; 
-            border: 3px solid #334155; 
-            box-sizing: border-box; 
-            transition: border-color 0.3s ease; 
-            overflow: hidden;
-            height: 100%;
-            width: 100%;
-            position: relative;
-        }
-        .room-title { 
-            font-size: 3vmin; 
-            font-weight: bold; 
-            margin-bottom: 1.5vmin; 
-            flex-shrink: 0;
-            color: #38bdf8;
-        }
-
-        .current-box { 
-            width: 100%; 
-            background: #111827; 
-            border-radius: 10px; 
-            padding: 0.6vmin 1.5vmin; 
-            border: 1px solid #374151; 
-            box-sizing: border-box; 
-            text-align: center; 
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            gap: 0.5vmin;
-            flex-shrink: 0;
-            margin-bottom: 1vmin;
-        }
+        .room-card { background: #1e293b; border-radius: 16px; display: flex; flex-direction: column; justify-content: flex-start; align-items: center; padding: 1.5vmin; border: 3px solid #334155; box-sizing: border-box; overflow: hidden; height: 100%; width: 100%; position: relative; }
+        .room-title { font-size: 3vmin; font-weight: bold; margin-bottom: 1.5vmin; flex-shrink: 0; color: #38bdf8; }
+        .current-box { width: 100%; background: #111827; border-radius: 10px; padding: 0.6vmin 1.5vmin; border: 1px solid #374151; box-sizing: border-box; text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.5vmin; flex-shrink: 0; margin-bottom: 1vmin; }
         .current-label { font-size: 1.5vmin; font-weight: bold; color: #94a3b8; }
-        .current-number { 
-            font-family: Arial, sans-serif; 
-            font-size: 5.2vmin; 
-            font-weight: 900; 
-            text-shadow: 0 2px 10px rgba(34, 197, 94, 0.4);
-            line-height: 1;
-            color: #22c55e;
-        }
-        .queue-container { 
-            width: 100%; 
-            display: flex; 
-            flex-direction: column; 
-            align-items: center; 
-            flex-grow: 1; 
-            overflow: hidden;
-            min-height: 0;
-        }
+        .current-number { font-family: Arial, sans-serif; font-size: 5.2vmin; font-weight: 900; text-shadow: 0 2px 10px rgba(34, 197, 94, 0.4); line-height: 1; color: #22c55e; }
+        .queue-container { width: 100%; display: flex; flex-direction: column; align-items: center; flex-grow: 1; overflow: hidden; min-height: 0; }
         .queue-label { font-size: 1.6vmin; color: #9ca3af; font-weight: bold; margin-bottom: 1vmin; flex-shrink: 0; }
         .badge-grid { display: flex; flex-wrap: wrap; gap: 0.8vmin; justify-content: center; align-content: flex-start; width: 100%; overflow-y: auto; scrollbar-width: none; }
         .badge-grid::-webkit-scrollbar { display: none; }
         .token-badge { background: #0f172a; border: 1px solid #38bdf8; border-radius: 6px; padding: 0.6vmin 1.8vmin; font-family: Arial, sans-serif; font-size: 3vmin; font-weight: 800; color: #bfdbfe; text-align: center; min-width: 6vmin; }
-        
-        .flash { 
-            animation: peripheralAlert 1.5s cubic-bezier(0.25, 1, 0.5, 1);
-        }
-        @keyframes peripheralAlert {
-            0% { background: #eab308; border-color: #ffffff; }
-            100% { background: #1e293b; border-color: #334155; }
-        }
+        .token-badge small { display: block; font-size: 1.4vmin; font-weight: 600; color: #fcd34d; line-height: 1.2; }
+        .wait-legend { font-size: 1.3vmin; color: #94a3b8; margin-top: 0.8vmin; text-align: center; flex-shrink: 0; }
 
-        .active-attention-glowing {
-            border: 4px solid #f59e0b !important;
-            box-shadow: 0 0 25px rgba(245, 158, 11, 0.7), inset 0 0 15px rgba(245, 158, 11, 0.2);
-            animation: glowPulse 2s infinite ease-in-out;
-        }
-        @keyframes glowPulse {
-            0% { box-shadow: 0 0 15px rgba(245, 158, 11, 0.5); }
-            50% { box-shadow: 0 10px 30px rgba(245, 158, 11, 0.8); }
-            100% { box-shadow: 0 2px 5px rgba(0,0,0,0.5); }
-        }
+        .flash { animation: peripheralAlert 1.5s cubic-bezier(0.25, 1, 0.5, 1); }
+        @keyframes peripheralAlert { 0% { background: #eab308; border-color: #ffffff; } 100% { background: #1e293b; border-color: #334155; } }
+        .active-attention-glowing { border: 4px solid #f59e0b !important; box-shadow: 0 0 25px rgba(245, 158, 11, 0.7), inset 0 0 15px rgba(245, 158, 11, 0.2); animation: glowPulse 2s infinite ease-in-out; }
+        @keyframes glowPulse { 0% { box-shadow: 0 0 15px rgba(245, 158, 11, 0.5); } 50% { box-shadow: 0 10px 30px rgba(245, 158, 11, 0.8); } 100% { box-shadow: 0 2px 5px rgba(0,0,0,0.5); } }
     </style>
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-database-compat.js"></script>
@@ -222,7 +47,7 @@
 
 <div class="header-wrapper">
     <div class="header-left">
-        <h1>আল্ট্রাসনোগ্রাফি ও কালার ডপলার সিরিয়াল বোর্ড (Ultrasonography & Color Doppler Serial Board)</h1>
+        <h1>আল্ট্রাসনোগ্রাফি ও কালার ডপলার সিরিয়াল বোর্ড (Ultrasonography & Color Doppler Serial Board)</h1>
         <p class="audio-notice" id="audioBtn" onclick="toggleAudioSystemState()">🔊 সাউন্ড চালু আছে - বন্ধ করতে এখানে ক্লিক করুন (Sound On - Click here to Mute)</p>
     </div>
     <div class="header-right-clock">
@@ -233,12 +58,10 @@
 
 <div class="main-layout-container">
     <div class="grid-workspace" id="monitorDisplayGrid"></div>
-    
     <div class="awareness-sidebar">
         <div class="sidebar-caption">জরুরী নির্দেশনা ও স্বাস্থ্য বার্তা (Patient Notices)</div>
         <div class="poster-viewport" id="posterSliderContainer">
-            <!-- মেমোরি বাঁচাতে এখানে এখন শুধুমাত্র একটি একক ইমেজ নোড কাজ করবে -->
-            <img id="singlePosterElement" src="Poster1.png" alt="Poster">
+            <img id="singlePosterElement" src="Poster1.jpg" alt="Poster">
         </div>
     </div>
 </div>
@@ -254,17 +77,23 @@
         appId: "1:178718052989:web:0157c134bcddedb21fd714",
         measurementId: "G-RTEG14XB87"
     };
-
     firebase.initializeApp(firebaseConfig);
     const database = firebase.database();
 
     let localState = {};
     let roomsConfig = [];
     let audioContext = null;
-    let isAudioSystemMuted = false; // ডিফল্টভাবে সাউন্ড অন থাকবে
-    let latestActiveAttentionRoomId = null; 
+    let isAudioSystemMuted = false;
+    let latestActiveAttentionRoomId = null;
+    let isFirstSnapshot = true;       // প্রথম লোডে কল/সাউন্ড হবে না
+    let latestData = {};
 
-    /* 1. CLOCK ENGINE */
+    /* ---- সেটিংস (এখান থেকে বদলানো যাবে) ---- */
+    const POSTER_SECONDS = 15;        // প্রতিটি পোস্টার কত সেকেন্ড থাকবে
+    const SHOW_WAIT_ESTIMATE = true;  // আনুমানিক অপেক্ষার সময় দেখাবে কিনা
+    const SPEAK_CALLS = true;         // বাংলায় ঘোষণা (ডিভাইসে বাংলা ভয়েস থাকলে)
+
+    /* 1. CLOCK */
     function updateLiveClock() {
         const now = new Date();
         document.getElementById('liveDigitalClock').innerText = now.toLocaleTimeString('en-US', { hour12: true, hour: '2-digit', minute: '2-digit', second: '2-digit' });
@@ -273,59 +102,50 @@
     setInterval(updateLiveClock, 1000);
     updateLiveClock();
 
-    /* 2. LOW-MEMORY TV SLIDESHOW ENGINE */
-    const awarenessPostersList = [
-        "Poster1.png", "Poster2.png", "Poster3.png",
-        "Poster4.png", "Poster5.png", "Poster6.png",
-        "Poster7.png", "Poster8.png", "Poster9.png"
-    ];
-    
+    /* 2. LIGHT POSTER SLIDESHOW (একসাথে একটি ছবি, পরেরটি আগে থেকে লোড) */
+    const awarenessPostersList = ["Poster1.jpg","Poster2.jpg","Poster3.jpg","Poster4.jpg","Poster5.jpg","Poster6.jpg","Poster7.jpg","Poster8.jpg","Poster9.jpg"];
+
     function initSlideshowEngine() {
         const imgElement = document.getElementById('singlePosterElement');
+        const n = awarenessPostersList.length;
+        const preloader = new Image();
         let activeIdx = 0;
-        
-        if (awarenessPostersList.length > 1) {
+        preloader.src = awarenessPostersList[1 % n];
+        if (n > 1) {
             setInterval(function() {
-                activeIdx = (activeIdx + 1) % awarenessPostersList.length;
-                
+                activeIdx = (activeIdx + 1) % n;
                 imgElement.style.opacity = 0.2;
                 setTimeout(function() {
                     imgElement.src = awarenessPostersList[activeIdx];
                     imgElement.style.opacity = 1;
+                    preloader.src = awarenessPostersList[(activeIdx + 1) % n];
                 }, 400);
-            }, 15000); 
+            }, POSTER_SECONDS * 1000);
         }
     }
     initSlideshowEngine();
 
-    /* 3. CLOUD QUEUE NETWORKING SYSTEMS */
+    /* 3. AUDIO: chime + Bengali call-out */
     function initAudioContext() {
-        if (!audioContext) {
-            audioContext = new (window.AudioContext || window.webkitAudioContext)();
-        }
-        if (audioContext.state === 'suspended') {
-            audioContext.resume();
-        }
+        try {
+            if (!audioContext) audioContext = new (window.AudioContext || window.webkitAudioContext)();
+            if (audioContext.state === 'suspended') audioContext.resume();
+        } catch(e) {}
     }
-
-    // স্মার্ট টিভি ব্রাউজারের অটো-প্লে বাধা দূর করতে
     window.addEventListener('click', initAudioContext, { once: true });
     window.addEventListener('keydown', initAudioContext, { once: true });
 
     function toggleAudioSystemState() {
         initAudioContext();
-        
         isAudioSystemMuted = !isAudioSystemMuted;
         const btn = document.getElementById('audioBtn');
-        
         if (isAudioSystemMuted) {
             btn.innerText = "🔈 সাউন্ড বন্ধ আছে - চালু করতে এখানে ক্লিক করুন (Sound Off - Click here to Turn On)";
-            btn.style.color = "#f87171"; 
-            btn.style.textDecoration = "underline";
+            btn.style.color = "#f87171";
+            try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch(e) {}
         } else {
             btn.innerText = "🔊 সাউন্ড চালু আছে - বন্ধ করতে এখানে ক্লিক করুন (Sound On - Click here to Mute)";
-            btn.style.color = "#4ade80"; 
-            btn.style.textDecoration = "none";
+            btn.style.color = "#4ade80";
             playChime();
         }
     }
@@ -339,8 +159,8 @@
             let osc2 = audioContext.createOscillator();
             let gain = audioContext.createGain();
             osc1.type = 'sine'; osc2.type = 'sine';
-            osc1.frequency.setValueAtTime(523.25, t); 
-            osc2.frequency.setValueAtTime(659.25, t + 0.15); 
+            osc1.frequency.setValueAtTime(523.25, t);
+            osc2.frequency.setValueAtTime(659.25, t + 0.15);
             gain.gain.setValueAtTime(0.3, t);
             gain.gain.exponentialRampToValueAtTime(0.001, t + 0.8);
             osc1.connect(gain); osc2.connect(gain);
@@ -350,13 +170,57 @@
         } catch(e) { console.log(e); }
     }
 
+    function toBn(v) { return String(v).replace(/\d/g, function(d) { return '০১২৩৪৫৬৭৮৯'[d]; }); }
+
+    function speakCall(serial, room) {
+        if (!SPEAK_CALLS || isAudioSystemMuted || !window.speechSynthesis) return;
+        try {
+            const voices = window.speechSynthesis.getVoices() || [];
+            const bn = voices.find(function(v) { return /^bn/i.test(v.lang); });
+            if (!bn) return; // বাংলা ভয়েস না থাকলে শুধু চাইম বাজবে
+            const m = (room.name || '').match(/\d+/);
+            const text = 'সিরিয়াল নম্বর ' + toBn(serial) + (m ? ', রুম নম্বর ' + toBn(m[0]) + '-এ আসুন।' : ', ভেতরে আসুন।');
+            const u = new SpeechSynthesisUtterance(text);
+            u.lang = bn.lang; u.voice = bn; u.rate = 0.85;
+            window.speechSynthesis.speak(u);
+        } catch(e) {}
+    }
+
+    /* 4. WAIT ESTIMATE: প্রতি রুমে গত কয়েকটি ডাকের মধ্যবর্তী গড় সময় */
+    function todayKey() { return new Date().toLocaleDateString('en-CA'); }
+
+    function recordCall(roomId) {
+        try {
+            const key = 'mq_calls_' + roomId;
+            let rec = JSON.parse(localStorage.getItem(key) || 'null');
+            if (!rec || rec.day !== todayKey()) rec = { day: todayKey(), t: [] };
+            rec.t.push(Date.now());
+            rec.t = rec.t.slice(-8);
+            localStorage.setItem(key, JSON.stringify(rec));
+        } catch(e) {}
+    }
+
+    function avgMinutesPerPatient(roomId) {
+        try {
+            const rec = JSON.parse(localStorage.getItem('mq_calls_' + roomId) || 'null');
+            if (!rec || rec.day !== todayKey() || rec.t.length < 3) return null;
+            let gaps = [];
+            for (let i = 1; i < rec.t.length; i++) {
+                const g = (rec.t[i] - rec.t[i-1]) / 60000;
+                if (g >= 0.5 && g <= 40) gaps.push(g); // খুব ছোট বা বিরতির বড় ফাঁক বাদ
+            }
+            if (gaps.length < 2) return null;
+            return gaps.reduce(function(a, b) { return a + b; }, 0) / gaps.length;
+        } catch(e) { return null; }
+    }
+
+    /* 5. ROOMS */
     database.ref('config/rooms').on('value', (configSnapshot) => {
         roomsConfig = configSnapshot.val() || [];
         const gridElement = document.getElementById('monitorDisplayGrid');
-        gridElement.innerHTML = '';
-
+        let html = '';
         roomsConfig.forEach(room => {
-            const cardHtml = `
+            html += `
                 <div class="room-card" id="rm_${room.id}">
                     <div class="room-title">${room.name}</div>
                     <div class="current-box">
@@ -364,77 +228,89 @@
                         <span class="current-number" id="d_${room.id}">--</span>
                     </div>
                     <div class="queue-container">
-                        <div class="queue-label">পরবর্তী অপেক্ষমাণ সিরিয়ালসমূহ (Upcoming Waiting Serials):</div>
+                        <div class="queue-label">পরবর্তী অপেক্ষমাণ সিরিয়ালসমূহ (Upcoming Waiting Serials):</div>
                         <div class="badge-grid" id="q_${room.id}"></div>
+                        <div class="wait-legend" id="w_${room.id}"></div>
                     </div>
-                </div>
-            `;
-            gridElement.innerHTML += cardHtml;
+                </div>`;
         });
-
-        roomsConfig.forEach(r => { if (!localState[r.id]) localState[r.id] = '--'; });
-        applySustainedGlow(); 
+        gridElement.innerHTML = html;
+        roomsConfig.forEach(r => {
+            const cur = (latestData[r.id] || {}).current || '--';
+            localState[r.id] = cur; // বিদ্যমান নম্বর দেখাও, কিন্তু নতুন ঘোষণা নয়
+            const el = document.getElementById('d_' + r.id);
+            if (el) el.innerText = cur;
+        });
+        applySustainedGlow();
+        renderAll();
     });
 
     function applySustainedGlow() {
         roomsConfig.forEach(room => {
-            const cardElement = document.getElementById('rm_' + room.id);
-            if (cardElement) {
-                if (room.id === latestActiveAttentionRoomId) {
-                    cardElement.classList.add('active-attention-glowing');
-                } else {
-                    cardElement.classList.remove('active-attention-glowing');
-                }
+            const card = document.getElementById('rm_' + room.id);
+            if (card) card.classList.toggle('active-attention-glowing', room.id === latestActiveAttentionRoomId);
+        });
+    }
+
+    function renderAll() {
+        roomsConfig.forEach(room => {
+            const roomData = latestData[room.id] || {};
+            const gridElement = document.getElementById('q_' + room.id);
+            const legend = document.getElementById('w_' + room.id);
+            if (!gridElement) return;
+            if (roomData.queue) {
+                const serials = Object.keys(roomData.queue).sort((a,b) => parseInt(a)-parseInt(b)).map(k => roomData.queue[k]).filter(v => v !== null);
+                const avg = SHOW_WAIT_ESTIMATE ? avgMinutesPerPatient(room.id) : null;
+                let badgeHtml = '';
+                serials.forEach((serial, i) => {
+                    const est = avg ? '<small>~' + toBn(Math.max(1, Math.round(avg * (i + 1)))) + ' মি.</small>' : '';
+                    badgeHtml += `<div class="token-badge">${serial}${est}</div>`;
+                });
+                gridElement.innerHTML = badgeHtml;
+                legend.innerText = avg ? 'ছোট লেখা = আনুমানিক অপেক্ষা (small text = estimated wait, minutes)' : '';
+            } else {
+                gridElement.innerHTML = '<div style="color: #475569; font-size: 2.2vmin; margin-top: 2vmin; font-weight: bold;">নেই / ফাঁকা (None / Empty)</div>';
+                legend.innerText = '';
             }
         });
     }
 
     database.ref().on('value', (snapshot) => {
         const data = snapshot.val() || {};
-        let shouldPlaySound = false;
+        latestData = data;
+        let calls = [];
         let roomChangedId = null;
 
         roomsConfig.forEach(room => {
-            const roomData = data[room.id] || {};
-            const currentActive = roomData.current || '--';
-            
+            const currentActive = (data[room.id] || {}).current || '--';
             const displayElement = document.getElementById('d_' + room.id);
             const cardElement = document.getElementById('rm_' + room.id);
 
             if (displayElement && localState[room.id] !== currentActive) {
                 displayElement.innerText = currentActive;
                 localState[room.id] = currentActive;
-                shouldPlaySound = true;
-                roomChangedId = room.id; 
-
-                if (cardElement) {
-                    cardElement.classList.add('flash');
-                    setTimeout(() => cardElement.classList.remove('flash'), 1500);
-                }
-            }
-
-            const gridElement = document.getElementById('q_' + room.id);
-            if (gridElement) {
-                if (roomData.queue) {
-                    const sortedSerials = Object.keys(roomData.queue).sort((a,b) => parseInt(a)-parseInt(b)).map(k => roomData.queue[k]).filter(v => v !== null);
-                    let badgeHtml = '';
-                    sortedSerials.forEach((serial) => {
-                        badgeHtml += `<div class="token-badge">${serial}</div>`;
-                    });
-                    gridElement.innerHTML = badgeHtml;
-                } else {
-                    gridElement.innerHTML = '<div style="color: #475569; font-size: 2.2vmin; margin-top: 2vmin; font-weight: bold;">নেই / ফাঁকা (None / Empty)</div>';
+                if (!isFirstSnapshot && currentActive !== '--') {
+                    calls.push({ serial: currentActive, room: room });
+                    roomChangedId = room.id;
+                    recordCall(room.id);
+                    if (cardElement) {
+                        cardElement.classList.add('flash');
+                        setTimeout(() => cardElement.classList.remove('flash'), 1500);
+                    }
                 }
             }
         });
+
+        isFirstSnapshot = false;
+        renderAll();
 
         if (roomChangedId) {
             latestActiveAttentionRoomId = roomChangedId;
             applySustainedGlow();
         }
-
-        if (shouldPlaySound) {
+        if (calls.length > 0) {
             playChime();
+            setTimeout(function() { calls.forEach(function(c) { speakCall(c.serial, c.room); }); }, 900);
         }
     });
 </script>
