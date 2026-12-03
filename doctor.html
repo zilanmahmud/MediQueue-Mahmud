@@ -431,12 +431,56 @@
             display: block;
         }
     </style>
+    <style id="roomIdentityStyles">
+        .card { max-width: 720px; border-width: 6px; }
+        .room-banner { position: sticky; top: 0; z-index: 60; margin: 0 0 2vmin 0; padding: 10px 12px; border-radius: 10px; color: #ffffff; text-align: center; box-shadow: 0 4px 14px rgba(0,0,0,0.3); border: 3px solid rgba(255,255,255,0.85); }
+        .rb-main { font-size: clamp(24px, 6vmin, 40px); font-weight: 900; line-height: 1.2; text-shadow: 0 2px 4px rgba(0,0,0,0.4); }
+        .rb-sym { font-size: 0.85em; opacity: 0.95; margin: 0 6px; }
+        .rb-sub { font-size: clamp(12px, 2.6vmin, 15px); font-weight: 700; margin-top: 2px; text-shadow: 0 1px 2px rgba(0,0,0,0.35); }
+        .cross-room-pill { padding: 10px 16px; font-size: clamp(13px, 2.6vmin, 16px); border-width: 3px; }
+        .main-call-btn { min-height: 68px; font-size: clamp(18px, 4vmin, 24px); }
+        .add-btn, .undo-btn, .report-btn, .reset-btn, .config-toggle-btn { min-height: 48px; }
+        .bottom-action-grid { gap: 12px; }
+        .queue-item { padding: 12px; gap: 10px; }
+        .queue-item span { font-size: clamp(18px, 3.6vmin, 22px); }
+        .action-btns { gap: 8px; }
+        .action-btns button { min-height: 44px; min-width: 44px; padding: 8px 14px; font-size: clamp(14px, 2.8vmin, 16px); border-radius: 8px; }
+        .hold-chip { padding: 6px 10px; font-size: 16px; }
+        .hold-chip button { min-height: 40px; padding: 8px 12px; font-size: 14px; border-radius: 6px; }
+        @media (max-width: 640px) {
+            .queue-item { flex-direction: column; align-items: stretch; }
+            .queue-item span { text-align: center; font-size: 24px; }
+            .action-btns { display: grid; grid-template-columns: repeat(3, 1fr); grid-auto-rows: 50px; }
+            .action-btns button { min-height: 50px; height: 50px; padding: 6px 4px; white-space: nowrap; font-size: 15px; }
+        }
+        .login-overlay { position: fixed; inset: 0; z-index: 1000; background: #0f172a; display: flex; align-items: center; justify-content: center; padding: 16px; box-sizing: border-box; }
+        .login-card { background: #ffffff; border-radius: 16px; padding: 24px; width: 100%; max-width: 380px; box-shadow: 0 10px 40px rgba(0,0,0,0.5); box-sizing: border-box; text-align: center; }
+        .login-card h2 { color: #1a73e8; margin: 0 0 6px 0; font-size: 24px; }
+        .login-card p { color: #475569; font-size: 14px; margin: 0 0 14px 0; }
+        .login-card input { width: 100%; padding: 14px; font-size: 17px; border: 2px solid #cbd5e1; border-radius: 8px; margin-bottom: 12px; box-sizing: border-box; }
+        .login-card button { width: 100%; min-height: 52px; font-size: 18px; font-weight: bold; color: #fff; background: #16a34a; border: none; border-radius: 10px; cursor: pointer; }
+        .login-error { color: #b91c1c; font-size: 14px; font-weight: bold; margin-top: 10px; min-height: 18px; }
+        .logout-btn { width: 100%; min-height: 44px; margin-top: 12px; background: #e2e8f0; color: #334155; border: 2px solid #94a3b8; border-radius: 8px; font-weight: bold; font-size: 14px; cursor: pointer; }
+    </style>
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-database-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
 </head>
 <body>
 
+<div class="login-overlay" id="loginOverlay">
+    <div class="login-card">
+        <h2>🔐 MediQueue লগইন</h2>
+        <p id="loginHint">লোড হচ্ছে…</p>
+        <input type="email" id="loginEmail" autocomplete="username" placeholder="ইমেইল (Email)">
+        <input type="password" id="loginPassword" autocomplete="current-password" placeholder="পাসওয়ার্ড (Password)" onkeydown="if(event.key === 'Enter') doLogin();">
+        <button onclick="doLogin()">লগইন করুন</button>
+        <div class="login-error" id="loginError"></div>
+    </div>
+</div>
+
 <div class="card" id="mainWorkspaceCard">
+    <div class="room-banner" id="roomBanner"></div>
     <h2 id="mainHeaderTitle">মেডিকিউ কন্ট্রোল প্যানেল</h2>
     
     <div class="date-display" id="liveDateDisplay">আজকের তারিখ লোড হচ্ছে...</div>
@@ -459,7 +503,7 @@
     </div>
     
     <label for="roomSelect">সক্রিয় রুম নির্বাচন করুন:</label>
-    <select id="roomSelect" onchange="applyDynamicRoomTheme(); updateResetButtonLabel(); renderActiveRoom();">
+    <select id="roomSelect" onchange="onRoomDropdownChanged()">
     </select>
 
     <div class="status-box">
@@ -508,6 +552,7 @@
         <button class="report-btn" onclick="exportDailyShiftReport()">📋 শিফট রিপোর্ট কপি</button>
         <button class="reset-btn" id="resetRoomBtn" onclick="resetActiveRoomOnly()">🧹 রুমের ডেটা রিসেট</button>
     </div>
+    <button class="logout-btn" onclick="doLogout()">🚪 লগআউট (এই ডিভাইস থেকে)</button>
 </div>
 
 <script>
@@ -524,6 +569,49 @@
 
     firebase.initializeApp(firebaseConfig);
     const database = firebase.database();
+    const auth = firebase.auth();
+
+    /* লগইন: একবার লগইন করলে ব্রাউজার মনে রাখে। লগইন ছাড়া কোনো পরিবর্তন সেভ হবে না। */
+    auth.onAuthStateChanged(function(user) {
+        const ov = document.getElementById('loginOverlay');
+        if (user) {
+            ov.style.display = 'none';
+        } else {
+            ov.style.display = 'flex';
+            document.getElementById('loginHint').innerText = 'পরিবর্তন করতে ইমেইল ও পাসওয়ার্ড দিয়ে লগইন করুন।';
+        }
+    });
+
+    function doLogin() {
+        const email = document.getElementById('loginEmail').value.trim();
+        const pass = document.getElementById('loginPassword').value;
+        const errBox = document.getElementById('loginError');
+        errBox.innerText = '';
+        if (!email || !pass) { errBox.innerText = 'ইমেইল ও পাসওয়ার্ড দুটোই লিখুন।'; return; }
+        auth.signInWithEmailAndPassword(email, pass).then(function() {
+            document.getElementById('loginPassword').value = '';
+        }).catch(function(err) {
+            const c = (err && err.code) || '';
+            if (c.indexOf('network') !== -1) errBox.innerText = 'ইন্টারনেট সংযোগ নেই। আবার চেষ্টা করুন।';
+            else if (c.indexOf('too-many') !== -1) errBox.innerText = 'অনেকবার ভুল হয়েছে। কিছুক্ষণ পর চেষ্টা করুন।';
+            else errBox.innerText = 'ইমেইল বা পাসওয়ার্ড ভুল।';
+        });
+    }
+
+    function doLogout() {
+        if (confirm('এই ডিভাইস থেকে লগআউট করতে চান? আবার পরিবর্তন করতে লগইন লাগবে।')) auth.signOut();
+    }
+
+    function handleWriteError(err) {
+        isDatabaseWriting = false;
+        const code = (err && err.code) || '';
+        const msg = (err && err.message) || '';
+        if (code === 'PERMISSION_DENIED' || /permission_denied/i.test(msg)) {
+            alert('⚠️ পরিবর্তন সেভ হয়নি: অনুমতি নেই।\nদয়া করে লগআউট করে আবার লগইন করুন।');
+        } else {
+            alert('⚠️ পরিবর্তন সেভ হয়নি। ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন।' + (msg ? '\n(' + msg + ')' : ''));
+        }
+    }
     
     let globalDataState = {};
     let globalRoomsConfig = [];
@@ -536,12 +624,23 @@
     let recentlyMovedSerial = null;
 
     const uiThemes = [
-        { primary: '#1e40af', cardBg: '#e0f2fe', bodyBg: '#bae6fd' }, 
-        { primary: '#047857', cardBg: '#d1fae5', bodyBg: '#a7f3d0' }, 
-        { primary: '#b91c1c', cardBg: '#fee2e2', bodyBg: '#fecaca' }, 
-        { primary: '#b45309', cardBg: '#fef3c7', bodyBg: '#fde68a' }, 
-        { primary: '#6d28d9', cardBg: '#f3e8ff', bodyBg: '#ddd6fe' }  
+        { primary: '#1e40af', cardBg: '#eff6ff', bodyBg: '#93c5fd', rgb: '30,64,175',  symbol: '●', pattern: 'stripes' },
+        { primary: '#047857', cardBg: '#ecfdf5', bodyBg: '#86efac', rgb: '4,120,87',   symbol: '■', pattern: 'dots' },
+        { primary: '#b91c1c', cardBg: '#fef2f2', bodyBg: '#fca5a5', rgb: '185,28,28',  symbol: '▲', pattern: 'grid' },
+        { primary: '#b45309', cardBg: '#fffbeb', bodyBg: '#fcd34d', rgb: '180,83,9',   symbol: '◆', pattern: 'hstripes' },
+        { primary: '#6d28d9', cardBg: '#f5f3ff', bodyBg: '#c4b5fd', rgb: '109,40,217', symbol: '★', pattern: 'cross' }
     ];
+
+    function themePattern(theme, alpha, white) {
+        const c = white ? `rgba(255,255,255,${alpha})` : `rgba(${theme.rgb},${alpha})`;
+        switch (theme.pattern) {
+            case 'stripes':  return { img: `repeating-linear-gradient(45deg, ${c} 0 12px, transparent 12px 26px)`, size: 'auto' };
+            case 'dots':     return { img: `radial-gradient(${c} 3px, transparent 3.5px)`, size: '20px 20px' };
+            case 'grid':     return { img: `linear-gradient(${c} 2px, transparent 2px), linear-gradient(90deg, ${c} 2px, transparent 2px)`, size: '24px 24px' };
+            case 'hstripes': return { img: `repeating-linear-gradient(0deg, ${c} 0 9px, transparent 9px 20px)`, size: 'auto' };
+            default:         return { img: `repeating-linear-gradient(45deg, ${c} 0 5px, transparent 5px 16px), repeating-linear-gradient(-45deg, ${c} 0 5px, transparent 5px 16px)`, size: 'auto' };
+        }
+    }
 
     function triggerHaptic(duration = 40) {
         if (navigator && navigator.vibrate) {
@@ -628,8 +727,14 @@
         const header = document.getElementById('mainHeaderTitle');
         const addBtn = document.getElementById('addPatientButton');
         const currentNum = document.getElementById('currentPatientDisplay');
+        const banner = document.getElementById('roomBanner');
+
+        const bodyPat = themePattern(theme, 0.38, false);
+        const cardPat = themePattern(theme, 0.10, false);
 
         card.style.backgroundColor = theme.cardBg;
+        card.style.backgroundImage = cardPat.img;
+        card.style.backgroundSize = cardPat.size;
         card.style.borderColor = theme.primary;
         header.style.color = theme.primary;
         select.style.borderColor = theme.primary;
@@ -637,6 +742,56 @@
         addBtn.style.backgroundColor = theme.primary;
         currentNum.style.color = theme.primary;
         document.body.style.backgroundColor = theme.bodyBg;
+        document.body.style.backgroundImage = bodyPat.img;
+        document.body.style.backgroundSize = bodyPat.size;
+
+        const opt = select.options[select.selectedIndex];
+        const roomName = opt ? opt.text : '';
+        if (banner) {
+            const bp = themePattern(theme, 0.22, true);
+            banner.style.backgroundColor = theme.primary;
+            banner.style.backgroundImage = bp.img;
+            banner.style.backgroundSize = bp.size;
+            banner.innerHTML = '<div class="rb-main"><span class="rb-sym">' + theme.symbol + '</span><span class="rb-name"></span><span class="rb-sym">' + theme.symbol + '</span></div><div class="rb-sub">আপনি এখন এই রুমে কাজ করছেন</div>';
+            banner.querySelector('.rb-name').textContent = roomName;
+        }
+        document.title = theme.symbol + ' ' + roomName + ' — MediQueue';
+    }
+
+    /* রুম মনে রাখা ও ভুল রুমে যাওয়া ঠেকানোর নিশ্চিতকরণ */
+    let lastAcceptedRoomId = null;
+
+    function rememberRoom(id) {
+        lastAcceptedRoomId = id;
+        try { localStorage.setItem('mq_active_room', id); } catch(e) {}
+    }
+
+    function nameOfRoom(id) {
+        const r = globalRoomsConfig.find(x => x.id === id);
+        return r ? r.name : id;
+    }
+
+    function refreshAfterRoomChange() {
+        applyDynamicRoomTheme();
+        updateResetButtonLabel();
+        renderActiveRoom();
+        renderCrossRoomStrip();
+    }
+
+    function requestRoomSwitch(newId) {
+        const select = document.getElementById('roomSelect');
+        if (lastAcceptedRoomId && newId !== lastAcceptedRoomId) {
+            const ok = confirm('⚠️ রুম পরিবর্তন:\nআপনি এখন "' + nameOfRoom(lastAcceptedRoomId) + '"-এ কাজ করছেন।\n\nআপনি কি নিশ্চিতভাবে "' + nameOfRoom(newId) + '"-এ যেতে চান?');
+            if (!ok) { select.value = lastAcceptedRoomId; refreshAfterRoomChange(); return; }
+        }
+        triggerHaptic(30);
+        select.value = newId;
+        rememberRoom(newId);
+        refreshAfterRoomChange();
+    }
+
+    function onRoomDropdownChanged() {
+        requestRoomSwitch(document.getElementById('roomSelect').value);
     }
 
     function populateRoomDropdown() {
@@ -651,10 +806,17 @@
             select.appendChild(opt);
         });
 
+        let remembered = null;
+        try { remembered = localStorage.getItem('mq_active_room'); } catch(e) {}
         if (globalRoomsConfig.some(r => r.id === currentSelection)) {
             select.value = currentSelection;
+        } else if (remembered && globalRoomsConfig.some(r => r.id === remembered)) {
+            select.value = remembered;
         } else if (globalRoomsConfig.length > 0) {
             select.value = globalRoomsConfig[0].id;
+        }
+        if (!lastAcceptedRoomId || !globalRoomsConfig.some(r => r.id === lastAcceptedRoomId)) {
+            rememberRoom(select.value);
         }
         updateResetButtonLabel();
     }
@@ -671,22 +833,19 @@
         stripContainer.innerHTML = '';
         const currentRoomId = getSelectedRoom();
 
-        globalRoomsConfig.forEach(room => {
+        globalRoomsConfig.forEach((room, ridx) => {
+            const th = uiThemes[ridx % uiThemes.length];
             const rData = globalDataState[room.id] || {};
             const cur = rData.current || '--';
             const qArr = getCleanQueueArray(rData);
-            
+            const isActive = room.id === currentRoomId;
+
             const pill = document.createElement('div');
-            pill.className = `cross-room-pill ${room.id === currentRoomId ? 'active' : ''}`;
-            pill.innerHTML = `<strong>${room.name}:</strong> #${cur} <span style="opacity:0.75; font-size:0.9em;">(${qArr.length})</span>`;
-            pill.onclick = () => {
-                triggerHaptic(20);
-                document.getElementById('roomSelect').value = room.id;
-                applyDynamicRoomTheme();
-                updateResetButtonLabel();
-                renderActiveRoom();
-                renderCrossRoomStrip();
-            };
+            pill.className = 'cross-room-pill' + (isActive ? ' active' : '');
+            pill.style.borderColor = th.primary;
+            if (isActive) { pill.style.background = th.primary; pill.style.color = '#ffffff'; }
+            pill.innerHTML = `<span style="font-size:1.2em;">${th.symbol}</span> <strong>${room.name}:</strong> #${cur} <span style="opacity:0.8; font-size:0.9em;">(${qArr.length})</span>`;
+            pill.onclick = () => { requestRoomSwitch(room.id); };
             stripContainer.appendChild(pill);
         });
     }
@@ -793,7 +952,7 @@
         database.ref('config/rooms').set(localConfigState).then(() => {
             alert("রুম কনফিগারেশন সিঙ্ক হয়েছে!");
             document.getElementById('configPanel').style.display = 'none';
-        });
+        }).catch(handleWriteError);
     }
 
     function getCleanQueueArray(roomData) {
@@ -871,13 +1030,12 @@
         isDatabaseWriting = true;
         const lastAction = undoHistoryStack.pop();
         let updates = JSON.parse(JSON.stringify(lastAction.backupPayload));
-        updates['authSecret'] = "INMAS-Mitford2026!";
 
         database.ref().update(updates).then(() => {
             isDatabaseWriting = false;
             updateUndoButtonUI();
             alert(`সফলভাবে বাতিল (Undo) করা হয়েছে:\n"${lastAction.label}"`);
-        }).catch(() => { isDatabaseWriting = false; });
+        }).catch(handleWriteError);
     }
 
     function renderActiveRoom() {
@@ -1136,7 +1294,6 @@
                     lastResetDate: st.lastResetDate || (rId === roomId ? todayStr : "")
                 };
             });
-            updates['authSecret'] = "INMAS-Mitford2026!";
 
             let actionSummaryParts = [];
             if (addedCount > 0) actionSummaryParts.push(`${addedCount}টি নতুন যুক্ত`);
@@ -1153,8 +1310,8 @@
                 isDatabaseWriting = false;
                 inputField.value = '';
                 inputField.focus();
-            }).catch(() => { isDatabaseWriting = false; });
-        }).catch(() => { isDatabaseWriting = false; });
+            }).catch(handleWriteError);
+        }).catch(handleWriteError);
     }
 
     function putOnHold(roomId, index, serial) {
@@ -1180,11 +1337,10 @@
                 allEnlisted: allEnlistedArray,
                 lastResetDate: roomData.lastResetDate || ""
             };
-            updates['authSecret'] = "INMAS-Mitford2026!";
 
             pushUndoSnapshot(`সিরিয়াল ${serial} হোল্ডে নেওয়া`, updates);
-            database.ref().update(updates).then(() => { isDatabaseWriting = false; }).catch(() => { isDatabaseWriting = false; });
-        }).catch(() => { isDatabaseWriting = false; });
+            database.ref().update(updates).then(() => { isDatabaseWriting = false; }).catch(handleWriteError);
+        }).catch(handleWriteError);
     }
 
     function restoreFromHold(roomId, hIndex, serial) {
@@ -1209,12 +1365,11 @@
                 allEnlisted: allEnlistedArray,
                 lastResetDate: roomData.lastResetDate || ""
             };
-            updates['authSecret'] = "INMAS-Mitford2026!";
 
             recentlyMovedSerial = serial;
             pushUndoSnapshot(`হোল্ড থেকে সিরিয়াল ${serial} লাইনে ফেরত`, updates);
-            database.ref().update(updates).then(() => { isDatabaseWriting = false; }).catch(() => { isDatabaseWriting = false; });
-        }).catch(() => { isDatabaseWriting = false; });
+            database.ref().update(updates).then(() => { isDatabaseWriting = false; }).catch(handleWriteError);
+        }).catch(handleWriteError);
     }
 
     function deleteHoldItem(roomId, hIndex, serial) {
@@ -1239,11 +1394,10 @@
                 allEnlisted: allEnlistedArray.length > 0 ? allEnlistedArray : null,
                 lastResetDate: roomData.lastResetDate || ""
             };
-            updates['authSecret'] = "INMAS-Mitford2026!";
 
             pushUndoSnapshot(`হোল্ড থেকে সিরিয়াল ${serial} মোছা`, updates);
-            database.ref().update(updates).then(() => { isDatabaseWriting = false; }).catch(() => { isDatabaseWriting = false; });
-        }).catch(() => { isDatabaseWriting = false; });
+            database.ref().update(updates).then(() => { isDatabaseWriting = false; }).catch(handleWriteError);
+        }).catch(handleWriteError);
     }
 
     function transferPatient(fromRoom, index, serial) {
@@ -1285,11 +1439,10 @@
             let updates = {};
             updates[fromRoom] = { current: fromRoomData.current || '--', queue: fromQueue.length > 0 ? fromQueue : null, hold: fromHold.length > 0 ? fromHold : null, allEnlisted: fromAllEnlisted.length > 0 ? fromAllEnlisted : null, lastResetDate: fromRoomData.lastResetDate || "" };
             updates[targetRoomId] = { current: targetRoomData.current || '--', queue: targetQueue, hold: targetHold.length > 0 ? targetHold : null, allEnlisted: targetAllEnlisted, lastResetDate: targetRoomData.lastResetDate || "" };
-            updates['authSecret'] = "INMAS-Mitford2026!";
 
             pushUndoSnapshot(`সিরিয়াল ${serial} ➔ ${targetRoomName}-এ স্থানান্তর`, updates); 
-            database.ref().update(updates).then(() => { isDatabaseWriting = false; }).catch(() => { isDatabaseWriting = false; });
-        }).catch(() => { isDatabaseWriting = false; });
+            database.ref().update(updates).then(() => { isDatabaseWriting = false; }).catch(handleWriteError);
+        }).catch(handleWriteError);
     }
 
     function callNextPatient() {
@@ -1322,11 +1475,10 @@
                 allEnlisted: allEnlistedArray,
                 lastResetDate: roomData.lastResetDate || new Date().toLocaleDateString('en-CA')
             };
-            updates['authSecret'] = "INMAS-Mitford2026!";
             
             pushUndoSnapshot(`পরবর্তী সিরিয়াল ${nextSerial} কল`, updates); 
-            database.ref().update(updates).then(() => { isDatabaseWriting = false; }).catch(() => { isDatabaseWriting = false; });
-        }).catch(() => { isDatabaseWriting = false; });
+            database.ref().update(updates).then(() => { isDatabaseWriting = false; }).catch(handleWriteError);
+        }).catch(handleWriteError);
     }
 
     function moveOrder(roomId, index, direction) {
@@ -1353,13 +1505,12 @@
 
             let updates = {};
             updates[roomId] = { current: roomData.current || '--', queue: queueArray, hold: holdArray.length > 0 ? holdArray : null, allEnlisted: allEnlistedArray, lastResetDate: roomData.lastResetDate || "" };
-            updates['authSecret'] = "INMAS-Mitford2026!";
 
             recentlyMovedSerial = serial;
             const dirText = direction === 'up' ? '১ ধাপ উপরে' : '১ ধাপ নিচে';
             pushUndoSnapshot(`সিরিয়াল ${serial}-কে ${dirText}`, updates); 
-            database.ref().update(updates).then(() => { isDatabaseWriting = false; }).catch(() => { isDatabaseWriting = false; });
-        }).catch(() => { isDatabaseWriting = false; });
+            database.ref().update(updates).then(() => { isDatabaseWriting = false; }).catch(handleWriteError);
+        }).catch(handleWriteError);
     }
 
     function callSpecificPatient(roomId, index, serial) {
@@ -1379,11 +1530,10 @@
 
             let updates = {};
             updates[roomId] = { current: serial, queue: queueArray.length > 0 ? queueArray : null, hold: holdArray.length > 0 ? holdArray : null, allEnlisted: allEnlistedArray, lastResetDate: roomData.lastResetDate || "" };
-            updates['authSecret'] = "INMAS-Mitford2026!";
             
             pushUndoSnapshot(`জরুরী কল: সিরিয়াল ${serial}`, updates); 
-            database.ref().update(updates).then(() => { isDatabaseWriting = false; }).catch(() => { isDatabaseWriting = false; });
-        }).catch(() => { isDatabaseWriting = false; });
+            database.ref().update(updates).then(() => { isDatabaseWriting = false; }).catch(handleWriteError);
+        }).catch(handleWriteError);
     }
 
     function editQueueItem(roomId, index, currentSerial) {
@@ -1416,11 +1566,10 @@
 
             let updates = {};
             updates[roomId] = { current: roomData.current || '--', queue: queueArray, hold: holdArray.length > 0 ? holdArray : null, allEnlisted: allEnlistedArray, lastResetDate: roomData.lastResetDate || "" };
-            updates['authSecret'] = "INMAS-Mitford2026!";
             
             pushUndoSnapshot(`সিরিয়াল ${oldSerial} ➔ ${newSerialClean} সম্পাদনা`, updates); 
-            database.ref().update(updates).then(() => { isDatabaseWriting = false; }).catch(() => { isDatabaseWriting = false; });
-        }).catch(() => { isDatabaseWriting = false; });
+            database.ref().update(updates).then(() => { isDatabaseWriting = false; }).catch(handleWriteError);
+        }).catch(handleWriteError);
     }
 
     function deleteQueueItem(roomId, index) {
@@ -1442,11 +1591,10 @@
 
             let updates = {};
             updates[roomId] = { current: roomData.current || '--', queue: queueArray.length > 0 ? queueArray : null, hold: holdArray.length > 0 ? holdArray : null, allEnlisted: allEnlistedArray.length > 0 ? allEnlistedArray : null, lastResetDate: roomData.lastResetDate || "" };
-            updates['authSecret'] = "INMAS-Mitford2026!";
             
             pushUndoSnapshot(`সিরিয়াল ${deletedSerial} মুছে ফেলা`, updates); 
-            database.ref().update(updates).then(() => { isDatabaseWriting = false; }).catch(() => { isDatabaseWriting = false; });
-        }).catch(() => { isDatabaseWriting = false; });
+            database.ref().update(updates).then(() => { isDatabaseWriting = false; }).catch(handleWriteError);
+        }).catch(handleWriteError);
     }
 
     function exportDailyShiftReport() {
@@ -1527,14 +1675,13 @@
             allEnlisted: null, 
             lastResetDate: todayStr 
         };
-        updates['authSecret'] = "INMAS-Mitford2026!";
 
         pushUndoSnapshot(`"${activeRoomName}" সম্পূর্ণ রিসেট`, updates); 
 
         database.ref().update(updates).then(() => {
             localWarnedState[roomId] = true; 
             alert("রুমের ডেটা সফলভাবে রিসেট করা হয়েছে।");
-        });
+        }).catch(handleWriteError);
     }
 </script>
 </body>

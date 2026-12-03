@@ -3,6 +3,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
     <title>ওয়েটিং রুম ডিসপ্লে (Waiting Room Display) - MediQueue Terminal Suite</title>
     <style>
         body { font-family: 'Segoe UI', Arial, SolaimanLipi, sans-serif; background: #0f172a; color: white; margin: 0; padding: 1.5vmin; overflow: hidden; height: 100vh; width: 100vw; box-sizing: border-box; display: flex; flex-direction: column; }
@@ -207,7 +210,7 @@
             let gaps = [];
             for (let i = 1; i < rec.t.length; i++) {
                 const g = (rec.t[i] - rec.t[i-1]) / 60000;
-                if (g >= 0.5 && g <= 40) gaps.push(g); // খুব ছোট বা বিরতির বড় ফাঁক বাদ
+                if (g >= 0.25 && g <= 40) gaps.push(g); // খুব ছোট বা বিরতির বড় ফাঁক বাদ
             }
             if (gaps.length < 2) return null;
             return gaps.reduce(function(a, b) { return a + b; }, 0) / gaps.length;
@@ -267,7 +270,7 @@
                     badgeHtml += `<div class="token-badge">${serial}${est}</div>`;
                 });
                 gridElement.innerHTML = badgeHtml;
-                legend.innerText = avg ? 'ছোট লেখা = আনুমানিক অপেক্ষা (small text = estimated wait, minutes)' : '';
+                legend.innerText = !SHOW_WAIT_ESTIMATE ? '' : (avg ? 'ছোট লেখা = আনুমানিক অপেক্ষা (small text = estimated wait, minutes)' : '⏱ আনুমানিক অপেক্ষার সময় গণনা চলছে… (estimating wait time…)');
             } else {
                 gridElement.innerHTML = '<div style="color: #475569; font-size: 2.2vmin; margin-top: 2vmin; font-weight: bold;">নেই / ফাঁকা (None / Empty)</div>';
                 legend.innerText = '';
