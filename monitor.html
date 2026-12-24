@@ -42,6 +42,13 @@
         @keyframes peripheralAlert { 0% { background: #eab308; border-color: #ffffff; } 100% { background: #1e293b; border-color: #334155; } }
         .active-attention-glowing { border: 4px solid #f59e0b !important; box-shadow: 0 0 25px rgba(245, 158, 11, 0.7), inset 0 0 15px rgba(245, 158, 11, 0.2); animation: glowPulse 2s infinite ease-in-out; }
         @keyframes glowPulse { 0% { box-shadow: 0 0 15px rgba(245, 158, 11, 0.5); } 50% { box-shadow: 0 10px 30px rgba(245, 158, 11, 0.8); } 100% { box-shadow: 0 2px 5px rgba(0,0,0,0.5); } }
+    
+        /* সব সিরিয়াল দেখানো: ছোট করা + পাতা বদল */
+        .room-title { margin-bottom: 0.8vmin; }
+        .current-box { flex-direction: row; gap: 2vmin; }
+        .badge-grid { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+        .token-badge { font-size: calc(3vmin * var(--s, 1)); padding: 0.5vmin calc(1.6vmin * var(--s, 1)); min-width: calc(6vmin * var(--s, 1)); }
+        .page-info { flex-shrink: 0; height: 3vmin; line-height: 3vmin; font-size: 2vmin; font-weight: bold; color: #fcd34d; white-space: nowrap; }
     </style>
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-database-compat.js"></script>
@@ -233,6 +240,7 @@
                     <div class="queue-container">
                         <div class="queue-label">পরবর্তী অপেক্ষমাণ সিরিয়ালসমূহ (Upcoming Waiting Serials):</div>
                         <div class="badge-grid" id="q_${room.id}"></div>
+                        <div class="page-info" id="p_${room.id}"></div>
                         <div class="wait-legend" id="w_${room.id}"></div>
                     </div>
                 </div>`;
@@ -271,12 +279,53 @@
                 });
                 gridElement.innerHTML = badgeHtml;
                 legend.innerText = !SHOW_WAIT_ESTIMATE ? '' : (avg ? 'নিচে আনুমানিক অপেক্ষার সময়, মিনিটে (estimated waiting time at the bottom, in minutes)' : '⏱ আনুমানিক অপেক্ষার সময় গণনা চলছে… (estimating wait time…)');
+                fitQueue(room.id);
             } else {
                 gridElement.innerHTML = '<div style="color: #475569; font-size: 2.2vmin; margin-top: 2vmin; font-weight: bold;">নেই / ফাঁকা (None / Empty)</div>';
                 legend.innerText = '';
+                document.getElementById('p_' + room.id).innerText = '';
             }
         });
     }
+
+    /* 6. সব সিরিয়াল দেখানো */
+    const PAGE_SECONDS = 6;              // প্রতিটি পাতা কত সেকেন্ড থাকবে
+    const SIZES = [1, 0.9, 0.8];         // আগে এই মাপে ছোট করে চেষ্টা করবে
+    let pageTick = 0;
+
+    function fitQueue(roomId) {
+        const grid = document.getElementById('q_' + roomId);
+        const info = document.getElementById('p_' + roomId);
+        if (!grid || !info) return;
+        const badges = Array.prototype.slice.call(grid.querySelectorAll('.token-badge'));
+        badges.forEach(function(b) { b.style.display = ''; });
+        info.innerText = '';
+        if (!badges.length) return;
+        for (let i = 0; i < SIZES.length; i++) {
+            grid.style.setProperty('--s', SIZES[i]);
+            if (grid.scrollHeight <= grid.clientHeight + 1) return;
+        }
+        const pages = [[]];
+        let top = badges[0].offsetTop;
+        badges.forEach(function(b) {
+            if (pages[pages.length - 1].length && b.offsetTop + b.offsetHeight - top > grid.clientHeight) {
+                pages.push([]);
+                top = b.offsetTop;
+            }
+            pages[pages.length - 1].push(b);
+        });
+        const p = pageTick % pages.length;
+        pages.forEach(function(list, i) {
+            list.forEach(function(b) { b.style.display = i === p ? '' : 'none'; });
+        });
+        const first = pages[p][0].firstChild.textContent;
+        const last = pages[p][pages[p].length - 1].firstChild.textContent;
+        info.innerText = 'পাতা ' + toBn(p + 1) + '/' + toBn(pages.length) + ' : সিরিয়াল ' + first + ' থেকে ' + last;
+    }
+
+    function fitAll() { roomsConfig.forEach(function(r) { fitQueue(r.id); }); }
+    setInterval(function() { pageTick++; fitAll(); }, PAGE_SECONDS * 1000);
+    window.addEventListener('resize', fitAll);
 
     database.ref().on('value', (snapshot) => {
         const data = snapshot.val() || {};
